@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { BarChart } from '../components/charts/BarChart';
 import { HorizontalBars } from '../components/charts/HorizontalBars';
@@ -16,6 +16,8 @@ import type { Db } from '../db/types';
 import type { CashFlow } from '../domain/reports';
 import type { DailyPoint } from '../domain/stats';
 import { useFocusLoad } from '../hooks/useFocusLoad';
+import { collectInventoryDocument, collectProfitLossDocument } from '../export/collect';
+import { shareReportPdf, shareReportXlsx } from '../export/share';
 import {
   cashFlowReport,
   hourlySalesReport,
@@ -42,6 +44,7 @@ import {
 } from '../utils/dates';
 import { formatPeriod, formatRupiah, nowIso } from '../utils/format';
 import { METHOD_LABEL } from '../utils/labels';
+import { showError } from '../utils/alert';
 import { formatQty } from '../utils/numbers';
 
 type Tab = 'laba' | 'kas' | 'jual' | 'stok';
@@ -107,6 +110,29 @@ export function LaporanScreen() {
     [db, range?.from, range?.to],
   );
 
+  const [exporting, setExporting] = useState(false);
+
+  // The Persediaan tab exports stock value; every other tab exports the profit and loss report.
+  async function exportReport(kind: 'pdf' | 'xlsx') {
+    if (range === null) return;
+    setExporting(true);
+    try {
+      const doc =
+        tab === 'stok'
+          ? await collectInventoryDocument(db, today)
+          : await collectProfitLossDocument(db, range);
+      if (kind === 'pdf') {
+        await shareReportPdf(doc);
+      } else {
+        await shareReportXlsx(doc);
+      }
+    } catch (e) {
+      showError(e);
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <Screen>
       <Card>
@@ -149,15 +175,28 @@ export function LaporanScreen() {
 
       <Card>
         <Text style={styles.sectionTitle}>Ekspor</Text>
+        <Text style={styles.hint}>
+          {tab === 'stok' ? 'Ekspor nilai persediaan.' : 'Ekspor laba rugi untuk periode ini.'}
+        </Text>
         <View style={styles.exportRow}>
           <View style={styles.exportCell}>
-            <Button title="Ekspor PDF" variant="secondary" disabled onPress={() => undefined} />
+            <Button
+              title="Ekspor PDF"
+              variant="secondary"
+              disabled={range === null || exporting}
+              onPress={() => exportReport('pdf')}
+            />
           </View>
           <View style={styles.exportCell}>
-            <Button title="Ekspor Excel" variant="secondary" disabled onPress={() => undefined} />
+            <Button
+              title="Ekspor Excel"
+              variant="secondary"
+              disabled={range === null || exporting}
+              onPress={() => exportReport('xlsx')}
+            />
           </View>
         </View>
-        <Text style={styles.hint}>Segera</Text>
+        {exporting ? <ActivityIndicator color={colors.primary} /> : null}
       </Card>
     </Screen>
   );

@@ -10,6 +10,8 @@ import { Screen } from '../components/ui/Screen';
 import { TopBar } from '../components/ui/TopBar';
 import { useDb } from '../db/DbProvider';
 import { useFocusLoad } from '../hooks/useFocusLoad';
+import { collectDailyDocument } from '../export/collect';
+import { shareReportPdf, shareReportXlsx } from '../export/share';
 import { ROUTES, type RootStackParamList } from '../navigation/routes';
 import { closeShift, getActiveShift, getShiftSummary, type ShiftSummary } from '../repo/shiftRepo';
 import { colors, fontSize, spacing } from '../theme';
@@ -29,6 +31,7 @@ export function KasirTutupScreen({ navigation }: Props) {
   const [countedCash, setCountedCash] = useState<number | null>(null);
   const [closing, setClosing] = useState(false);
   const [finished, setFinished] = useState<ShiftSummary | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const summary = finished ?? data;
   const expected = summary?.expectedCash ?? 0;
@@ -36,6 +39,24 @@ export function KasirTutupScreen({ navigation }: Props) {
   const difference = counted === null ? null : counted - expected;
 
   const toHome = () => navigation.navigate(ROUTES.Beranda);
+
+  // Exports the whole day of the shift, not only this shift.
+  async function exportDaily(kind: 'pdf' | 'xlsx') {
+    if (!finished) return;
+    setExporting(true);
+    try {
+      const doc = await collectDailyDocument(db, finished.openedAt.slice(0, 10));
+      if (kind === 'pdf') {
+        await shareReportPdf(doc);
+      } else {
+        await shareReportXlsx(doc);
+      }
+    } catch (e) {
+      showError(e);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const confirmClose = () => {
     if (!data || countedCash === null) return;
@@ -130,6 +151,18 @@ export function KasirTutupScreen({ navigation }: Props) {
             {finished ? (
               <>
                 <Text style={styles.muted}>Kasir sudah ditutup.</Text>
+                <Button
+                  title="Ekspor laporan harian (PDF)"
+                  variant="secondary"
+                  disabled={exporting}
+                  onPress={() => exportDaily('pdf')}
+                />
+                <Button
+                  title="Ekspor laporan harian (Excel)"
+                  variant="secondary"
+                  disabled={exporting}
+                  onPress={() => exportDaily('xlsx')}
+                />
                 <Button title="Beranda" onPress={toHome} />
               </>
             ) : (
