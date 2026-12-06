@@ -53,3 +53,14 @@ Hasilnya berupa tautan unduh APK. Profil `production` membuat app bundle untuk P
 ## Data dan backup
 
 Semua data tersimpan di HP ini saja. Tidak ada server atau login. Karena itu buat backup secara berkala lewat menu Backup, lalu simpan berkasnya ke Google Drive atau kirim ke WhatsApp sendiri. Aplikasi akan mengingatkan bila sudah 7 hari sejak backup terakhir.
+
+
+## Build APK lewat GitHub Actions (tanpa akun Expo)
+
+Setiap push ke `main`, atau manual lewat tab **Actions → Build APK Android → Run workflow**,
+GitHub membangun APK. Unduh artifact `EvoCashier-apk`, ekstrak, lalu:
+
+- BlueStacks: seret berkas `.apk` ke jendela BlueStacks, atau `adb connect 127.0.0.1:5555` lalu `adb install app-release.apk`.
+- HP: `adb install app-release.apk`.
+
+APK ditandatangani dengan kunci debug bawaan, cukup untuk uji coba. Untuk Play Store pakai profil `production` di EAS.
