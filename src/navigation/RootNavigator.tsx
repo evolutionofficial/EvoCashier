@@ -4,8 +4,11 @@ import type { ComponentType } from 'react';
 import { BeliBahanScreen } from '../screens/BeliBahanScreen';
 import { DetailBahanScreen } from '../screens/DetailBahanScreen';
 import { FormBahanScreen } from '../screens/FormBahanScreen';
+import { FormMenuScreen } from '../screens/FormMenuScreen';
 import { HomeScreen } from '../screens/HomeScreen';
+import { MenuScreen } from '../screens/MenuScreen';
 import { PelangganPemasokScreen } from '../screens/PelangganPemasokScreen';
+import { PengaturanScreen } from '../screens/PengaturanScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { RiwayatBeliScreen } from '../screens/RiwayatBeliScreen';
 import { StokScreen } from '../screens/StokScreen';
@@ -24,8 +27,10 @@ function placeholderFor(title: string): ComponentType {
 // Feature routes that already have a real screen. Everything else in FEATURES stays a placeholder.
 const BUILT_FEATURE_ROUTES: ReadonlySet<string> = new Set<string>([
   ROUTES.Stok,
+  ROUTES.Menu,
   ROUTES.BeliBahan,
   ROUTES.PelangganPemasok,
+  ROUTES.Pengaturan,
 ]);
 
 // Created once at module load so the component identity stays stable.
@@ -52,6 +57,13 @@ export function RootNavigator() {
       />
       <Stack.Screen name={ROUTES.Stok} component={StokScreen} options={{ title: 'Stok' }} />
       <Stack.Screen name={ROUTES.FormBahan} component={FormBahanScreen} options={{ title: 'Bahan' }} />
+      <Stack.Screen name={ROUTES.Menu} component={MenuScreen} options={{ title: 'Menu dan Resep' }} />
+      <Stack.Screen name={ROUTES.FormMenu} component={FormMenuScreen} options={{ title: 'Menu' }} />
+      <Stack.Screen
+        name={ROUTES.Pengaturan}
+        component={PengaturanScreen}
+        options={{ title: 'Pengaturan' }}
+      />
       <Stack.Screen
         name={ROUTES.DetailBahan}
         component={DetailBahanScreen}

@@ -9,24 +9,23 @@ import { useFocusLoad } from '../hooks/useFocusLoad';
 import { FEATURES } from '../navigation/features';
 import { ROUTES, type RootStackParamList } from '../navigation/routes';
 import { inventorySummary } from '../repo/ingredientRepo';
+import { getSetting } from '../repo/settingsRepo';
 import { colors, fontSize, radius, spacing } from '../theme';
 import { formatDateID, formatRupiah, nowIso } from '../utils/format';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Beranda'>;
-
-// Placeholder until the business name is read from the settings table (K1+).
-const BUSINESS_NAME = 'Usaha Saya';
 
 export function HomeScreen({ navigation }: Props) {
   const db = useDb();
   // Computed once per mount; "today" is the device-local date.
   const today = useMemo(() => formatDateID(nowIso()), []);
   const stock = useFocusLoad(() => inventorySummary(db), [db]);
+  const business = useFocusLoad(() => getSetting(db, 'business_name'), [db]);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View>
-        <Text style={styles.businessName}>{BUSINESS_NAME}</Text>
+        <Text style={styles.businessName}>{business.data ?? ''}</Text>
         <Text style={styles.date}>{today}</Text>
       </View>
 
