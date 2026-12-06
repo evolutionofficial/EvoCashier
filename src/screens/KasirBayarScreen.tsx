@@ -13,7 +13,9 @@ import { quickCashAmounts } from '../domain/cart';
 import type { PaymentMethod } from '../domain/stats';
 import { useCart } from '../features/kasir/CartContext';
 import { ROUTES, type RootStackParamList } from '../navigation/routes';
+import { UserError } from '../repo/errors';
 import { createSale, type SalePaymentInput } from '../repo/saleRepo';
+import { getActiveShift } from '../repo/shiftRepo';
 import { colors, fontSize, spacing } from '../theme';
 import { showError } from '../utils/alert';
 import { formatRupiah, nowIso } from '../utils/format';
@@ -93,10 +95,14 @@ export function KasirBayarScreen({ navigation }: Props) {
     if (!canPay) return;
     setSaving(true);
     try {
+      const shift = await getActiveShift(db);
+      if (!shift) {
+        throw new UserError('Kasir belum dibuka');
+      }
       const result = await createSale(db, {
         soldAt: nowIso(),
         customerId: cart.customerId,
-        shiftId: null,
+        shiftId: shift.id,
         note: cart.note,
         items: cart.lines.map((l) => ({ productId: l.productId, qty: l.qty, itemNote: l.note })),
         discount: cart.discount,

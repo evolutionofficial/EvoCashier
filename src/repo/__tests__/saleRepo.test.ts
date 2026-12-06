@@ -5,7 +5,7 @@ import { UserError } from '../errors';
 import { createIngredient } from '../ingredientRepo';
 import { createProduct, setProductActive } from '../productRepo';
 import { createPurchase } from '../purchaseRepo';
-import { getSaleDetail, createSale, listSellableProducts } from '../saleRepo';
+import { createSale, getSaleDetail, listSales, listSellableProducts, voidSale } from '../saleRepo';
 import { recordOpname } from '../stockRepo';
 
 let db: Db;
@@ -396,5 +396,98 @@ describe('getSaleDetail', () => {
 
   it('throws UserError for an unknown sale', async () => {
     await expect(getSaleDetail(db, 999)).rejects.toThrow(UserError);
+  });
+});
+
+describe('voidSale and listSales', () => {
+  it('voids sale A: stock comes back, status and note change, totals and HPP stay', async () => {
+    const a = await createSale(db, {
+      soldAt: SOLD_AT,
+      items: [{ productId: roti, qty: 3 }],
+      payments: [{ method: 'cash', amount: 15000 }],
+    });
+    await createSale(db, {
+      soldAt: SOLD_AT,
+      items: [{ productId: roti, qty: 4 }],
+      payments: [{ method: 'qris', amount: 20000 }],
+    });
+    expect(await stockOf(tepung)).toBe(650);
+
+    await voidSale(db, { saleId: a.saleId, at: SOLD_AT, reason: 'Salah input' });
+
+    const sale = await db.getFirstAsync<{ status: string; note: string; total: number; hpp_total: number }>(
+      'SELECT status, note, total, hpp_total FROM sales WHERE id = ?',
+      [a.saleId],
+    );
+    expect(sale).toEqual({ status: 'void', note: 'Batal: Salah input', total: 15000, hpp_total: 6450 });
+    expect(await stockOf(tepung)).toBe(800);
+
+    const voidRows = await db.getAllAsync<{ ingredient_id: number; qty_base: number; ref_id: number }>(
+      "SELECT ingredient_id, qty_base, ref_id FROM stock_movements WHERE type = 'void' AND ref_id = ?",
+      [a.saleId],
+    );
+    expect(voidRows.length).toBe(3);
+    await expectStockInvariant();
+  });
+
+  it('per ingredient, sale and void movements of A add up to zero', async () => {
+    const a = await createSale(db, {
+      soldAt: SOLD_AT,
+      items: [{ productId: roti, qty: 3 }],
+      payments: [{ method: 'cash', amount: 15000 }],
+    });
+    await voidSale(db, { saleId: a.saleId, at: SOLD_AT });
+    const net = await db.getAllAsync<{ ingredient_id: number; net: number }>(
+      `SELECT ingredient_id, SUM(qty_base) AS net FROM stock_movements
+        WHERE ref_id = ? AND type IN ('sale', 'void') GROUP BY ingredient_id`,
+      [a.saleId],
+    );
+    expect(net.length).toBe(3);
+    for (const row of net) {
+      expect(row.net).toBeCloseTo(0, 9);
+    }
+  });
+
+  it('rejects a second void and a sale that does not exist, without new movements', async () => {
+    const a = await createSale(db, {
+      soldAt: SOLD_AT,
+      items: [{ productId: roti, qty: 3 }],
+      payments: [{ method: 'cash', amount: 15000 }],
+    });
+    await voidSale(db, { saleId: a.saleId, at: SOLD_AT });
+    await expect(voidSale(db, { saleId: a.saleId, at: SOLD_AT })).rejects.toBeInstanceOf(UserError);
+
+    const before = await count('SELECT COUNT(*) AS n FROM stock_movements');
+    await expect(voidSale(db, { saleId: 9999, at: SOLD_AT })).rejects.toBeInstanceOf(UserError);
+    expect(await count('SELECT COUNT(*) AS n FROM stock_movements')).toBe(before);
+  });
+
+  it('lists one day newest first, includes voids, and leaves other days out', async () => {
+    const earlier = await createSale(db, {
+      soldAt: '2026-12-06T21:00:00',
+      items: [{ productId: roti, qty: 4 }],
+      payments: [{ method: 'qris', amount: 20000 }],
+    });
+    const later = await createSale(db, {
+      soldAt: SOLD_AT,
+      items: [{ productId: roti, qty: 3 }],
+      payments: [{ method: 'cash', amount: 15000 }],
+    });
+    await createSale(db, {
+      soldAt: '2026-12-07T09:00:00',
+      items: [{ productId: roti, qty: 1 }],
+      payments: [{ method: 'cash', amount: 5000 }],
+    });
+    await voidSale(db, { saleId: later.saleId, at: SOLD_AT });
+
+    const rows = await listSales(db, { date: '2026-12-06' });
+    expect(rows.map((r) => [r.id, r.status])).toEqual([
+      [later.saleId, 'void'],
+      [earlier.saleId, 'paid'],
+    ]);
+    expect(rows[0]).toMatchObject({ number: '261206-002', total: 15000, methods: ['cash'] });
+    expect(rows[1].methods).toEqual(['qris']);
+    expect(await listSales(db, { date: '2026-12-07' })).toHaveLength(1);
+    await expectStockInvariant();
   });
 });

@@ -10,6 +10,9 @@ import { KasirBayarScreen } from '../screens/KasirBayarScreen';
 import { KasirKeranjangScreen } from '../screens/KasirKeranjangScreen';
 import { KasirScreen } from '../screens/KasirScreen';
 import { KasirStrukScreen } from '../screens/KasirStrukScreen';
+import { KasirRiwayatScreen } from '../screens/KasirRiwayatScreen';
+import { KasirDetailScreen } from '../screens/KasirDetailScreen';
+import { KasirTutupScreen } from '../screens/KasirTutupScreen';
 import { BahanRusakScreen } from '../screens/BahanRusakScreen';
 import { MenuScreen } from '../screens/MenuScreen';
 import { OpnameScreen } from '../screens/OpnameScreen';
@@ -74,6 +77,21 @@ export function RootNavigator() {
       <Stack.Screen
         name={ROUTES.KasirStruk}
         component={KasirStrukScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name={ROUTES.KasirRiwayat}
+        component={KasirRiwayatScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name={ROUTES.KasirDetail}
+        component={KasirDetailScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name={ROUTES.KasirTutup}
+        component={KasirTutupScreen}
         options={{ headerShown: false }}
       />
       <Stack.Screen name={ROUTES.Stok} component={StokScreen} options={{ title: 'Stok' }} />
