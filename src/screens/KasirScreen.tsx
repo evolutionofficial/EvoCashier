@@ -12,19 +12,55 @@ import {
 
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
 import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
+import { MoneyInput } from '../components/ui/MoneyInput';
 import { TextField } from '../components/ui/TextField';
+import { TopBar } from '../components/ui/TopBar';
 import { useDb } from '../db/DbProvider';
+import type { Db } from '../db/types';
 import { useCart } from '../features/kasir/CartContext';
 import { useFocusLoad } from '../hooks/useFocusLoad';
 import { ROUTES, type RootStackParamList } from '../navigation/routes';
 import { listCategories } from '../repo/productRepo';
 import { listSellableProducts } from '../repo/saleRepo';
+import {
+  getActiveShift,
+  getLastClosedShift,
+  openShift,
+  type ShiftRow,
+} from '../repo/shiftRepo';
 import { colors, fontSize, radius, spacing } from '../theme';
-import { formatRupiah } from '../utils/format';
+import { showError } from '../utils/alert';
+import { formatRupiah, nowIso } from '../utils/format';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Kasir'>;
+
+interface KasirData {
+  shift: ShiftRow | null;
+  /** Cash counted at the end of the last shift; suggested as the next opening cash. */
+  suggestedOpening: number;
+  categories: { id: number; name: string }[];
+  products: Awaited<ReturnType<typeof listSellableProducts>>;
+}
+
+async function loadKasir(
+  db: Db,
+  search: string,
+  categoryId: number | null,
+): Promise<KasirData> {
+  const shift = await getActiveShift(db);
+  if (!shift) {
+    const last = await getLastClosedShift(db);
+    return { shift: null, suggestedOpening: last?.countedCash ?? 0, categories: [], products: [] };
+  }
+  const [categories, products] = await Promise.all([
+    listCategories(db),
+    listSellableProducts(db, { search, categoryId: categoryId ?? undefined }),
+  ]);
+  return { shift, suggestedOpening: 0, categories, products };
+}
 
 export function KasirScreen({ navigation }: Props) {
   const db = useDb();
@@ -34,22 +70,14 @@ export function KasirScreen({ navigation }: Props) {
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const trimmedSearch = search.trim();
 
-  const { data, loading, error } = useFocusLoad(
-    async () => {
-      const [categories, products] = await Promise.all([
-        listCategories(db),
-        listSellableProducts(db, {
-          search: trimmedSearch,
-          categoryId: categoryId ?? undefined,
-        }),
-      ]);
-      return { categories, products };
-    },
+  const { data, loading, error, reload } = useFocusLoad(
+    () => loadKasir(db, trimmedSearch, categoryId),
     [db, trimmedSearch, categoryId],
   );
 
   const columns = width >= 600 ? 3 : 2;
   const noFilter = trimmedSearch === '' && categoryId === null;
+  const shiftOpen = data !== null && data.shift !== null;
 
   const exit = () => {
     if (cart.lines.length === 0) {
@@ -69,91 +97,147 @@ export function KasirScreen({ navigation }: Props) {
     ]);
   };
 
+  const rightActions = shiftOpen
+    ? [
+        { label: 'Riwayat', onPress: () => navigation.navigate(ROUTES.KasirRiwayat) },
+        { label: 'Tutup kasir', onPress: () => navigation.navigate(ROUTES.KasirTutup) },
+      ]
+    : [];
+
   return (
     <View style={styles.root}>
-      <View style={styles.topBar}>
-        <Pressable accessibilityRole="button" onPress={exit} style={({ pressed }) => [pressed && styles.pressed]}>
-          <Text style={styles.exit}>Keluar</Text>
-        </Pressable>
-        <Text style={styles.title}>Kasir</Text>
-        <View style={styles.spacer} />
-      </View>
+      <TopBar title="Kasir" left={{ label: 'Keluar', onPress: exit }} right={rightActions} />
 
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
-        <TextField
-          label="Cari menu"
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Ketik nama menu"
+      {data && !shiftOpen ? (
+        <OpenShiftView
+          suggestedOpening={data.suggestedOpening}
+          onOpened={reload}
         />
-
-        {data ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            <Chip label="Semua" selected={categoryId === null} onPress={() => setCategoryId(null)} />
-            {data.categories.map((c) => (
-              <Chip
-                key={c.id}
-                label={c.name}
-                selected={categoryId === c.id}
-                onPress={() => setCategoryId(c.id)}
-              />
-            ))}
-          </ScrollView>
-        ) : null}
-
-        {error ? <Text style={styles.negative}>{error}</Text> : null}
-        {loading && !data ? <Text style={styles.muted}>Memuat...</Text> : null}
-
-        {data && data.products.length === 0 ? (
-          noFilter ? (
-            <EmptyState
-              title="Belum ada menu"
-              message="Tambahkan menu dan resep dulu sebelum berjualan."
-              actionLabel="Buka Menu"
-              onAction={() => navigation.navigate(ROUTES.Menu)}
-            />
-          ) : (
-            <EmptyState title="Tidak ada menu yang cocok" />
-          )
-        ) : null}
-
-        <View style={styles.grid}>
-          {data?.products.map((p) => (
-            <Pressable
-              key={p.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Tambah ${p.name}`}
-              onPress={() => cart.add({ productId: p.id, name: p.name, unitPrice: p.price })}
-              style={({ pressed }) => [
-                styles.tile,
-                { width: `${Math.floor(100 / columns) - 2}%` },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.tileName} numberOfLines={2}>
-                {p.name}
+      ) : (
+        <>
+          <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
+            {data?.shift ? (
+              <Text style={styles.muted}>
+                Dibuka {data.shift.openedAt.slice(11, 16)} • Modal {formatRupiah(data.shift.openingCash)}
               </Text>
-              <Text style={styles.tilePrice}>{formatRupiah(p.price)}</Text>
-              {p.outOfStock ? <Badge text="Bahan habis" tone="negative" /> : null}
-            </Pressable>
-          ))}
-        </View>
-      </ScrollView>
+            ) : null}
 
-      <View style={styles.bottomBar}>
-        <View style={styles.bottomSummary}>
-          <Text style={styles.muted}>{cart.itemCount} item</Text>
-          <Text style={styles.total}>{formatRupiah(cart.totals.total)}</Text>
-        </View>
-        <View style={styles.bottomButton}>
-          <Button
-            title="Lihat keranjang"
-            disabled={cart.lines.length === 0}
-            onPress={() => navigation.navigate(ROUTES.KasirKeranjang)}
-          />
-        </View>
-      </View>
+            <TextField
+              label="Cari menu"
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Ketik nama menu"
+            />
+
+            {data ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+                <Chip label="Semua" selected={categoryId === null} onPress={() => setCategoryId(null)} />
+                {data.categories.map((c) => (
+                  <Chip
+                    key={c.id}
+                    label={c.name}
+                    selected={categoryId === c.id}
+                    onPress={() => setCategoryId(c.id)}
+                  />
+                ))}
+              </ScrollView>
+            ) : null}
+
+            {error ? <Text style={styles.negative}>{error}</Text> : null}
+            {loading && !data ? <Text style={styles.muted}>Memuat...</Text> : null}
+
+            {data && data.products.length === 0 ? (
+              noFilter ? (
+                <EmptyState
+                  title="Belum ada menu"
+                  message="Tambahkan menu dan resep dulu sebelum berjualan."
+                  actionLabel="Buka Menu"
+                  onAction={() => navigation.navigate(ROUTES.Menu)}
+                />
+              ) : (
+                <EmptyState title="Tidak ada menu yang cocok" />
+              )
+            ) : null}
+
+            <View style={styles.grid}>
+              {data?.products.map((p) => (
+                <Pressable
+                  key={p.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Tambah ${p.name}`}
+                  onPress={() => cart.add({ productId: p.id, name: p.name, unitPrice: p.price })}
+                  style={({ pressed }) => [
+                    styles.tile,
+                    { width: `${Math.floor(100 / columns) - 2}%` },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.tileName} numberOfLines={2}>
+                    {p.name}
+                  </Text>
+                  <Text style={styles.tilePrice}>{formatRupiah(p.price)}</Text>
+                  {p.outOfStock ? <Badge text="Bahan habis" tone="negative" /> : null}
+                </Pressable>
+              ))}
+            </View>
+          </ScrollView>
+
+          <View style={styles.bottomBar}>
+            <View style={styles.bottomSummary}>
+              <Text style={styles.muted}>{cart.itemCount} item</Text>
+              <Text style={styles.total}>{formatRupiah(cart.totals.total)}</Text>
+            </View>
+            <View style={styles.bottomButton}>
+              <Button
+                title="Lihat keranjang"
+                disabled={cart.lines.length === 0}
+                onPress={() => navigation.navigate(ROUTES.KasirKeranjang)}
+              />
+            </View>
+          </View>
+        </>
+      )}
     </View>
+  );
+}
+
+/** Shown while the cashier is closed: asks for the opening cash in the drawer. */
+function OpenShiftView({
+  suggestedOpening,
+  onOpened,
+}: {
+  suggestedOpening: number;
+  onOpened: () => void;
+}) {
+  const db = useDb();
+  const [openingCash, setOpeningCash] = useState<number | null>(suggestedOpening);
+  const [saving, setSaving] = useState(false);
+
+  const open = async () => {
+    setSaving(true);
+    try {
+      await openShift(db, { openingCash: openingCash ?? 0, at: nowIso() });
+      onOpened();
+    } catch (e) {
+      showError(e);
+      setSaving(false);
+    }
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.bodyContent}>
+      <Card>
+        <Text style={styles.heading}>Buka kasir</Text>
+        <Text style={styles.muted}>Hitung uang tunai di laci, lalu masukkan jumlahnya sebagai modal awal.</Text>
+        <MoneyInput
+          label="Modal awal laci"
+          value={openingCash}
+          placeholder="0"
+          onChange={setOpeningCash}
+        />
+        <Button title={saving ? 'Membuka...' : 'Buka kasir'} disabled={saving} onPress={open} />
+      </Card>
+    </ScrollView>
   );
 }
 
@@ -162,30 +246,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.md,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  exit: {
-    fontSize: fontSize.body,
-    fontWeight: '600',
-    color: colors.primary,
-  },
-  title: {
-    fontSize: fontSize.title,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  spacer: {
-    width: 56,
-  },
   body: {
     flex: 1,
   },
@@ -193,6 +253,11 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
     paddingBottom: spacing.xl,
+  },
+  heading: {
+    fontSize: fontSize.heading,
+    fontWeight: '700',
+    color: colors.text,
   },
   chipRow: {
     flexDirection: 'row',

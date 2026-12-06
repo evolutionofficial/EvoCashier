@@ -3,7 +3,13 @@ import { calcSaleTotals, type Discount, type SaleTotals } from '../domain/cart';
 import { outstanding, saleStatus } from '../domain/debts';
 import { roundRp } from '../domain/money';
 import type { PaymentMethod } from '../domain/stats';
-import { saleConsumption, saleMovements, type RecipeForConsumption } from '../domain/stock';
+import {
+  saleConsumption,
+  saleMovements,
+  voidMovements,
+  type RecipeForConsumption,
+  type StockMovement,
+} from '../domain/stock';
 import { UserError } from './errors';
 import { getProduct, listProducts, type ProductRow } from './productRepo';
 import { getSetting } from './settingsRepo';
@@ -368,4 +374,123 @@ export async function listSellableProducts(
   );
   const shortIds = new Set(short.map((r) => r.product_id));
   return products.map((p) => ({ ...p, outOfStock: shortIds.has(p.id) }));
+}
+
+export interface SaleListRow {
+  id: number;
+  number: string;
+  soldAt: string;
+  total: number;
+  status: SaleStatus;
+  customerName: string | null;
+  methods: string[];
+}
+
+/** Sales, newest first. `date` filters on the date part of sold_at; voided sales are included. */
+export async function listSales(
+  db: Db,
+  opts: { date?: string; shiftId?: number; limit?: number } = {},
+): Promise<SaleListRow[]> {
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+  if (opts.date !== undefined) {
+    where.push('SUBSTR(s.sold_at, 1, 10) = ?');
+    params.push(opts.date);
+  }
+  if (opts.shiftId !== undefined) {
+    where.push('s.shift_id = ?');
+    params.push(opts.shiftId);
+  }
+  params.push(opts.limit ?? 200);
+
+  const rows = await db.getAllAsync<{
+    id: number;
+    number: string;
+    sold_at: string;
+    total: number;
+    status: SaleStatus;
+    customer_name: string | null;
+    methods: string | null;
+  }>(
+    `SELECT s.id, s.number, s.sold_at, s.total, s.status, c.name AS customer_name,
+            (SELECT GROUP_CONCAT(DISTINCT p.method) FROM payments p
+              WHERE p.kind = 'sale' AND p.ref_id = s.id) AS methods
+       FROM sales s
+       LEFT JOIN customers c ON c.id = s.customer_id
+      ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY s.sold_at DESC, s.id DESC
+      LIMIT ?`,
+    params,
+  );
+
+  return rows.map((r) => ({
+    id: r.id,
+    number: r.number,
+    soldAt: r.sold_at,
+    total: r.total,
+    status: r.status,
+    customerName: r.customer_name,
+    methods: r.methods ? r.methods.split(',') : [],
+  }));
+}
+
+/**
+ * Cancels a sale in one transaction: every 'sale' movement is reversed (stock comes back),
+ * the status becomes 'void', and the reason is appended to the note. Payments, total and
+ * HPP are kept as they were; reports ignore payments of void sales.
+ */
+export async function voidSale(
+  db: Db,
+  input: { saleId: number; at: string; reason?: string },
+): Promise<void> {
+  const reason = input.reason?.trim() ?? '';
+
+  // All checks run inside the transaction so a double tap cannot restore stock twice.
+  await db.withTransactionAsync(async () => {
+    const head = await db.getFirstAsync<{
+      status: SaleStatus;
+      note: string | null;
+      shift_closed_at: string | null;
+      shift_id: number | null;
+    }>(
+      `SELECT s.status, s.note, s.shift_id, sh.closed_at AS shift_closed_at
+         FROM sales s LEFT JOIN shifts sh ON sh.id = s.shift_id
+        WHERE s.id = ?`,
+      [input.saleId],
+    );
+    if (!head) {
+      throw new UserError('Transaksi tidak ditemukan');
+    }
+    if (head.status === 'void') {
+      throw new UserError('Transaksi sudah dibatalkan');
+    }
+    if (head.shift_id !== null && head.shift_closed_at !== null) {
+      throw new UserError('Kasir transaksi ini sudah ditutup, transaksi tidak bisa dibatalkan');
+    }
+
+    const rows = await db.getAllAsync<{ ingredient_id: number; qty_base: number; unit_cost: number }>(
+      `SELECT ingredient_id, qty_base, unit_cost FROM stock_movements
+        WHERE type = 'sale' AND ref_id = ? ORDER BY id`,
+      [input.saleId],
+    );
+    const originals: StockMovement[] = rows.map((r) => ({
+      ingredientId: r.ingredient_id,
+      type: 'sale',
+      qtyBase: r.qty_base,
+      unitCost: r.unit_cost,
+      refId: input.saleId,
+    }));
+
+    const note = [head.note ?? '', reason === '' ? '' : `Batal: ${reason}`]
+      .filter((part) => part !== '')
+      .join(' | ');
+
+    for (const movement of voidMovements(originals, input.saleId)) {
+      await applyMovement(db, movement, input.at);
+    }
+    await db.runAsync("UPDATE sales SET status = 'void', note = ? WHERE id = ?", [
+      note === '' ? null : note,
+      input.saleId,
+    ]);
+  });
 }

@@ -10,6 +10,13 @@ import { TextField } from '../components/ui/TextField';
 import { useDb } from '../db/DbProvider';
 import type { Db } from '../db/types';
 import { useFocusLoad } from '../hooks/useFocusLoad';
+import {
+  createCustomer,
+  listCustomers,
+  setCustomerActive,
+  updateCustomer,
+  type CustomerRow,
+} from '../repo/customerRepo';
 import { UserError } from '../repo/errors';
 import {
   createSupplier,
@@ -20,6 +27,7 @@ import {
 } from '../repo/supplierRepo';
 import { colors, fontSize, radius, spacing } from '../theme';
 import { showError } from '../utils/alert';
+import { formatRupiah } from '../utils/format';
 
 type Tab = 'pemasok' | 'pelanggan';
 
@@ -35,7 +43,7 @@ export function PelangganPemasokScreen() {
       {tab === 'pemasok' ? (
         <SupplierTab />
       ) : (
-        <EmptyState title="Segera hadir" message="Data pelanggan akan tersedia di pembaruan berikutnya." />
+        <CustomerTab />
       )}
     </View>
   );
@@ -136,6 +144,124 @@ function SupplierTab() {
             value={name}
             onChangeText={setName}
             placeholder="Contoh: Toko Sumber Rejeki"
+          />
+          <TextField
+            label="Telepon (opsional)"
+            value={phone}
+            onChangeText={setPhone}
+            keyboardType="phone-pad"
+          />
+          <Button title="Simpan" onPress={save} disabled={saving || name.trim() === ''} />
+          {editing && editing !== 'new' ? (
+            <Button
+              title={editing.active ? 'Nonaktifkan' : 'Aktifkan'}
+              variant={editing.active ? 'danger' : 'secondary'}
+              onPress={toggleActive}
+            />
+          ) : null}
+          <Button title="Tutup" variant="secondary" onPress={close} />
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+function CustomerTab() {
+  const db: Db = useDb();
+  const [showInactive, setShowInactive] = useState(false);
+  const list = useFocusLoad(() => listCustomers(db, { includeInactive: showInactive }), [db, showInactive]);
+
+  // null = closed, 'new' = adding, otherwise the customer being edited.
+  const [editing, setEditing] = useState<CustomerRow | 'new' | null>(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  function openNew() {
+    setName('');
+    setPhone('');
+    setEditing('new');
+  }
+
+  function openEdit(c: CustomerRow) {
+    setName(c.name);
+    setPhone(c.phone ?? '');
+    setEditing(c);
+  }
+
+  function close() {
+    setEditing(null);
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      if (editing === 'new') {
+        await createCustomer(db, { name, phone });
+      } else if (editing) {
+        await updateCustomer(db, editing.id, { name, phone });
+      } else {
+        throw new UserError('Tidak ada data yang dipilih');
+      }
+      close();
+      list.reload();
+    } catch (e) {
+      showError(e);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleActive() {
+    if (editing === 'new' || !editing) return;
+    try {
+      await setCustomerActive(db, editing.id, !editing.active);
+      close();
+      list.reload();
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  return (
+    <View style={styles.flex}>
+      <Screen>
+        <Button title="Tambah pelanggan" onPress={openNew} />
+        <View style={styles.switchRow}>
+          <Text style={styles.label}>Tampilkan nonaktif</Text>
+          <Switch value={showInactive} onValueChange={setShowInactive} />
+        </View>
+
+        {list.error ? <Text style={styles.negative}>{list.error}</Text> : null}
+        {list.data && list.data.length === 0 ? (
+          <EmptyState title="Belum ada pelanggan" message="Pelanggan dibutuhkan untuk kasbon." />
+        ) : null}
+
+        {list.data?.map((c) => (
+          <Pressable
+            key={c.id}
+            accessibilityRole="button"
+            onPress={() => openEdit(c)}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <View style={styles.flex}>
+              <Text style={styles.body}>{c.name}</Text>
+              {c.phone ? <Text style={styles.muted}>{c.phone}</Text> : null}
+            </View>
+            {c.outstanding > 0 ? <Badge text={`Kasbon ${formatRupiah(c.outstanding)}`} tone="negative" /> : null}
+            {c.active ? null : <Badge text="Nonaktif" />}
+          </Pressable>
+        ))}
+      </Screen>
+
+      <Modal visible={editing !== null} animationType="slide" onRequestClose={close}>
+        <View style={styles.modal}>
+          <Text style={styles.title}>{editing === 'new' ? 'Pelanggan baru' : 'Ubah pelanggan'}</Text>
+          <TextField
+            label="Nama pelanggan"
+            value={name}
+            onChangeText={setName}
+            placeholder="Contoh: Bu Sari"
           />
           <TextField
             label="Telepon (opsional)"

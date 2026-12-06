@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 
 import { BeliBahanScreen } from '../screens/BeliBahanScreen';
 import { DetailBahanScreen } from '../screens/DetailBahanScreen';
+import { HutangPiutangScreen } from '../screens/HutangPiutangScreen';
 import { FormBahanScreen } from '../screens/FormBahanScreen';
 import { FormMenuScreen } from '../screens/FormMenuScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -10,7 +11,11 @@ import { KasirBayarScreen } from '../screens/KasirBayarScreen';
 import { KasirKeranjangScreen } from '../screens/KasirKeranjangScreen';
 import { KasirScreen } from '../screens/KasirScreen';
 import { KasirStrukScreen } from '../screens/KasirStrukScreen';
+import { KasirRiwayatScreen } from '../screens/KasirRiwayatScreen';
+import { KasirDetailScreen } from '../screens/KasirDetailScreen';
+import { KasirTutupScreen } from '../screens/KasirTutupScreen';
 import { BahanRusakScreen } from '../screens/BahanRusakScreen';
+import { BiayaScreen } from '../screens/BiayaScreen';
 import { MenuScreen } from '../screens/MenuScreen';
 import { OpnameScreen } from '../screens/OpnameScreen';
 import { PelangganPemasokScreen } from '../screens/PelangganPemasokScreen';
@@ -39,6 +44,8 @@ const BUILT_FEATURE_ROUTES: ReadonlySet<string> = new Set<string>([
   ROUTES.BahanRusak,
   ROUTES.PelangganPemasok,
   ROUTES.Pengaturan,
+  ROUTES.HutangPiutang,
+  ROUTES.Biaya,
 ]);
 
 // Created once at module load so the component identity stays stable.
@@ -76,6 +83,21 @@ export function RootNavigator() {
         component={KasirStrukScreen}
         options={{ headerShown: false }}
       />
+      <Stack.Screen
+        name={ROUTES.KasirRiwayat}
+        component={KasirRiwayatScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name={ROUTES.KasirDetail}
+        component={KasirDetailScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name={ROUTES.KasirTutup}
+        component={KasirTutupScreen}
+        options={{ headerShown: false }}
+      />
       <Stack.Screen name={ROUTES.Stok} component={StokScreen} options={{ title: 'Stok' }} />
       <Stack.Screen name={ROUTES.FormBahan} component={FormBahanScreen} options={{ title: 'Bahan' }} />
       <Stack.Screen name={ROUTES.Menu} component={MenuScreen} options={{ title: 'Menu dan Resep' }} />
@@ -105,6 +127,12 @@ export function RootNavigator() {
         name={ROUTES.RiwayatBeli}
         component={RiwayatBeliScreen}
         options={{ title: 'Riwayat Beli' }}
+      />
+      <Stack.Screen name={ROUTES.Biaya} component={BiayaScreen} options={{ title: 'Biaya' }} />
+      <Stack.Screen
+        name={ROUTES.HutangPiutang}
+        component={HutangPiutangScreen}
+        options={{ title: 'Hutang dan Piutang' }}
       />
       <Stack.Screen
         name={ROUTES.PelangganPemasok}

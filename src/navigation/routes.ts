@@ -7,6 +7,9 @@ export const ROUTES = {
   KasirKeranjang: 'KasirKeranjang',
   KasirBayar: 'KasirBayar',
   KasirStruk: 'KasirStruk',
+  KasirRiwayat: 'KasirRiwayat',
+  KasirDetail: 'KasirDetail',
+  KasirTutup: 'KasirTutup',
   Stok: 'Stok',
   Menu: 'Menu',
   BeliBahan: 'BeliBahan',
@@ -32,6 +35,9 @@ export type RootStackParamList = {
   KasirKeranjang: undefined;
   KasirBayar: undefined;
   KasirStruk: { saleId: number; change?: number };
+  KasirRiwayat: undefined;
+  KasirDetail: { saleId: number };
+  KasirTutup: undefined;
   Stok: undefined;
   Menu: undefined;
   BeliBahan: undefined;
