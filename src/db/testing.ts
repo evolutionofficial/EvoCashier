@@ -36,6 +36,9 @@ export async function createTestDb(): Promise<Db> {
         throw e;
       }
     },
+    async closeAsync() {
+      raw.close();
+    },
   };
 
   return db;

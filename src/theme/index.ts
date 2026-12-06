@@ -11,6 +11,10 @@ export const colors = {
   border: '#E2E5EA',
   positive: '#15803D',
   negative: '#B91C1C',
+  // Demo mode banner.
+  warning: '#EA580C',
+  warningSurface: '#FFEDD5',
+  warningText: '#9A3412',
 } as const;
 
 export const spacing = {

@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
 import { QtyInput } from '../components/ui/QtyInput';
 import { Screen } from '../components/ui/Screen';
 import { TextField } from '../components/ui/TextField';
-import { useDb } from '../db/DbProvider';
+import { useDb, useDemo } from '../db/DbProvider';
+import { confirmEnterDemo, confirmExitDemo } from '../demo/demoActions';
 import { UserError } from '../repo/errors';
 import { loadSettings, saveSettings } from '../repo/settingsRepo';
 import { colors, fontSize, spacing } from '../theme';
@@ -14,6 +16,7 @@ import { formatQty, parseQty } from '../utils/numbers';
 
 export function PengaturanScreen() {
   const db = useDb();
+  const { isDemo, busy, enterDemo, exitDemo } = useDemo();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -122,6 +125,30 @@ export function PengaturanScreen() {
         onPress={save}
         disabled={saving || businessName.trim() === ''}
       />
+
+      <Card>
+        <Text style={styles.sectionTitle}>Mode demo</Text>
+        {isDemo ? (
+          <Button
+            title={busy ? 'Memproses...' : 'Keluar dari mode demo'}
+            variant="danger"
+            onPress={() => confirmExitDemo(exitDemo)}
+            disabled={busy}
+          />
+        ) : (
+          <>
+            <Text style={styles.muted}>
+              Coba aplikasi dengan data contoh. Data asli Anda tidak berubah dan tidak terlihat selama demo.
+            </Text>
+            <Button
+              title={busy ? 'Memproses...' : 'Coba mode demo'}
+              variant="secondary"
+              onPress={() => confirmEnterDemo(enterDemo)}
+              disabled={busy}
+            />
+          </>
+        )}
+      </Card>
     </Screen>
   );
 }
@@ -133,6 +160,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.xl,
     backgroundColor: colors.background,
+  },
+  sectionTitle: {
+    fontSize: fontSize.title,
+    fontWeight: '600',
+    color: colors.text,
   },
   muted: {
     fontSize: fontSize.body,

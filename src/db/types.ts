@@ -13,4 +13,5 @@ export interface Db {
   getFirstAsync<T>(sql: string, params?: unknown[]): Promise<T | null>;
   getAllAsync<T>(sql: string, params?: unknown[]): Promise<T[]>;
   withTransactionAsync<T>(fn: () => Promise<T>): Promise<T>;
+  closeAsync(): Promise<void>;
 }
