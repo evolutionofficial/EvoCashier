@@ -1,5 +1,4 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import type { ComponentType } from 'react';
 
 import { BeliBahanScreen } from '../screens/BeliBahanScreen';
 import { DetailBahanScreen } from '../screens/DetailBahanScreen';
@@ -22,42 +21,11 @@ import { MenuScreen } from '../screens/MenuScreen';
 import { OpnameScreen } from '../screens/OpnameScreen';
 import { PelangganPemasokScreen } from '../screens/PelangganPemasokScreen';
 import { PengaturanScreen } from '../screens/PengaturanScreen';
-import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { RiwayatBeliScreen } from '../screens/RiwayatBeliScreen';
 import { StokScreen } from '../screens/StokScreen';
-import { FEATURES } from './features';
 import { ROUTES, type RootStackParamList } from './routes';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
-
-/** Builds a placeholder screen component showing the given title. */
-function placeholderFor(title: string): ComponentType {
-  return function Placeholder() {
-    return <PlaceholderScreen title={title} />;
-  };
-}
-
-// Feature routes that already have a real screen. Everything else in FEATURES stays a placeholder.
-const BUILT_FEATURE_ROUTES: ReadonlySet<string> = new Set<string>([
-  ROUTES.Stok,
-  ROUTES.Menu,
-  ROUTES.BeliBahan,
-  ROUTES.Opname,
-  ROUTES.BahanRusak,
-  ROUTES.PelangganPemasok,
-  ROUTES.Pengaturan,
-  ROUTES.HutangPiutang,
-  ROUTES.Biaya,
-  ROUTES.Laporan,
-  ROUTES.Backup,
-]);
-
-// Created once at module load so the component identity stays stable.
-const placeholderScreens = FEATURES.filter((f) => !BUILT_FEATURE_ROUTES.has(f.route)).map((f) => ({
-  name: f.route,
-  label: f.label,
-  component: placeholderFor(f.label),
-}));
 
 export function RootNavigator() {
   return (
@@ -145,14 +113,6 @@ export function RootNavigator() {
         component={PelangganPemasokScreen}
         options={{ title: 'Pelanggan dan Pemasok' }}
       />
-      {placeholderScreens.map((s) => (
-        <Stack.Screen
-          key={s.name}
-          name={s.name}
-          component={s.component}
-          options={{ title: s.label }}
-        />
-      ))}
     </Stack.Navigator>
   );
 }
