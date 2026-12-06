@@ -7,12 +7,16 @@ import { Card } from '../components/ui/Card';
 import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
 import { MoneyInput } from '../components/ui/MoneyInput';
+import { PickerField } from '../components/ui/PickerField';
 import { Screen } from '../components/ui/Screen';
+import { TextField } from '../components/ui/TextField';
 import { useDb } from '../db/DbProvider';
 import { quickCashAmounts } from '../domain/cart';
 import type { PaymentMethod } from '../domain/stats';
 import { useCart } from '../features/kasir/CartContext';
+import { useFocusLoad } from '../hooks/useFocusLoad';
 import { ROUTES, type RootStackParamList } from '../navigation/routes';
+import { createCustomer, listCustomers } from '../repo/customerRepo';
 import { UserError } from '../repo/errors';
 import { createSale, type SalePaymentInput } from '../repo/saleRepo';
 import { getActiveShift } from '../repo/shiftRepo';
@@ -21,13 +25,14 @@ import { showError } from '../utils/alert';
 import { formatRupiah, nowIso } from '../utils/format';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'KasirBayar'>;
-type Choice = PaymentMethod | 'mixed';
+type Choice = PaymentMethod | 'mixed' | 'credit';
 
 const CHOICES: { key: Choice; label: string }[] = [
   { key: 'cash', label: 'Tunai' },
   { key: 'qris', label: 'QRIS' },
   { key: 'transfer', label: 'Transfer' },
   { key: 'mixed', label: 'Campur' },
+  { key: 'credit', label: 'Kasbon' },
 ];
 
 const METHOD_LABEL: Record<PaymentMethod, string> = {
@@ -53,6 +58,13 @@ export function KasirBayarScreen({ navigation }: Props) {
   const [rows, setRows] = useState<MixRow[]>([{ id: 1, method: 'cash', amount: null }]);
   const [nextRowId, setNextRowId] = useState(2);
   const [saving, setSaving] = useState(false);
+  const [dpAmount, setDpAmount] = useState<number | null>(null);
+  const [dpMethod, setDpMethod] = useState<PaymentMethod>('cash');
+  const [addingCustomer, setAddingCustomer] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [savingCustomer, setSavingCustomer] = useState(false);
+  const customers = useFocusLoad(() => listCustomers(db), [db]);
 
   if (cart.lines.length === 0) {
     return (
@@ -72,6 +84,13 @@ export function KasirBayarScreen({ navigation }: Props) {
   const mixedValid =
     rows.every((r) => r.amount !== null && r.amount > 0) && mixedSum === total;
 
+  // Kasbon: a customer is required; an optional down payment must be above 0 and below the total.
+  const dpValid = dpAmount === null || (dpAmount > 0 && dpAmount < total);
+  const creditValid = cart.customerId !== null && dpValid;
+  const customerName =
+    customers.data?.find((c) => c.id === cart.customerId)?.name ?? null;
+  const creditOwed = total - (dpAmount ?? 0);
+
   // A sale with a zero total needs no payment row.
   const canPay =
     !saving &&
@@ -80,12 +99,17 @@ export function KasirBayarScreen({ navigation }: Props) {
         ? receivedValue >= total
         : choice === 'mixed'
           ? mixedValid
-          : true));
+          : choice === 'credit'
+            ? creditValid
+            : true));
 
   const buildPayments = (): SalePaymentInput[] => {
     if (total === 0) return [];
     if (choice === 'mixed') {
       return rows.map((r) => ({ method: r.method, amount: r.amount ?? 0 }));
+    }
+    if (choice === 'credit') {
+      return dpAmount === null ? [] : [{ method: dpMethod, amount: dpAmount }];
     }
     // Cash is recorded as the amount applied to the sale, never the amount handed over.
     return [{ method: choice, amount: total }];
@@ -138,7 +162,28 @@ export function KasirBayarScreen({ navigation }: Props) {
     setRows((prev) => prev.filter((r) => r.id !== id));
   };
 
-  const primaryLabel = choice === 'qris' || choice === 'transfer' ? 'Tandai sudah dibayar' : 'Selesai dan simpan';
+  const saveNewCustomer = async () => {
+    setSavingCustomer(true);
+    try {
+      const id = await createCustomer(db, { name: newName, phone: newPhone });
+      cart.setCustomerId(id);
+      setAddingCustomer(false);
+      setNewName('');
+      setNewPhone('');
+      customers.reload();
+    } catch (e) {
+      showError(e);
+    } finally {
+      setSavingCustomer(false);
+    }
+  };
+
+  const primaryLabel =
+    choice === 'qris' || choice === 'transfer'
+      ? 'Tandai sudah dibayar'
+      : choice === 'credit'
+        ? 'Simpan kasbon'
+        : 'Selesai dan simpan';
 
   return (
     <Screen>
@@ -193,6 +238,76 @@ export function KasirBayarScreen({ navigation }: Props) {
           <Text style={styles.hint}>
             Tandai setelah {choice === 'qris' ? 'pembayaran QRIS' : 'transfer'} benar-benar masuk.
           </Text>
+        </Card>
+      ) : null}
+
+      {choice === 'credit' ? (
+        <Card>
+          <PickerField
+            label="Pelanggan"
+            displayValue={customerName}
+            placeholder="Pilih pelanggan"
+            items={(customers.data ?? []).map((c) => ({
+              key: String(c.id),
+              label: c.name,
+              hint: c.phone ?? undefined,
+            }))}
+            onSelect={(key) => cart.setCustomerId(Number(key))}
+            footerAction={{ label: '+ Pelanggan baru', onPress: () => setAddingCustomer(true) }}
+          />
+          {addingCustomer ? (
+            <Card>
+              <TextField
+                label="Nama pelanggan"
+                value={newName}
+                onChangeText={setNewName}
+                placeholder="Contoh: Bu Sari"
+              />
+              <TextField
+                label="Telepon (opsional)"
+                value={newPhone}
+                onChangeText={setNewPhone}
+                keyboardType="phone-pad"
+              />
+              <Button
+                title={savingCustomer ? 'Menyimpan...' : 'Simpan pelanggan'}
+                disabled={savingCustomer || newName.trim() === ''}
+                onPress={saveNewCustomer}
+              />
+              <Button
+                title="Batal"
+                variant="secondary"
+                disabled={savingCustomer}
+                onPress={() => setAddingCustomer(false)}
+              />
+            </Card>
+          ) : null}
+          <MoneyInput
+            label="Bayar di muka (DP), opsional"
+            value={dpAmount}
+            placeholder="0"
+            error={dpValid ? null : 'DP harus lebih dari 0 dan kurang dari total'}
+            onChange={setDpAmount}
+          />
+          {dpAmount !== null ? (
+            <View style={styles.chipRow}>
+              {METHODS.map((m) => (
+                <Chip
+                  key={m}
+                  label={METHOD_LABEL[m]}
+                  selected={dpMethod === m}
+                  onPress={() => setDpMethod(m)}
+                />
+              ))}
+            </View>
+          ) : null}
+          <View style={styles.row}>
+            <Text style={styles.label}>Sisa kasbon</Text>
+            <Text style={styles.value}>{formatRupiah(creditOwed)}</Text>
+          </View>
+          {cart.customerId === null ? (
+            <Text style={styles.hint}>Pilih pelanggan dulu untuk menyimpan kasbon.</Text>
+          ) : null}
         </Card>
       ) : null}
 

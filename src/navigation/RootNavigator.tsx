@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 
 import { BeliBahanScreen } from '../screens/BeliBahanScreen';
 import { DetailBahanScreen } from '../screens/DetailBahanScreen';
+import { HutangPiutangScreen } from '../screens/HutangPiutangScreen';
 import { FormBahanScreen } from '../screens/FormBahanScreen';
 import { FormMenuScreen } from '../screens/FormMenuScreen';
 import { HomeScreen } from '../screens/HomeScreen';
@@ -42,6 +43,7 @@ const BUILT_FEATURE_ROUTES: ReadonlySet<string> = new Set<string>([
   ROUTES.BahanRusak,
   ROUTES.PelangganPemasok,
   ROUTES.Pengaturan,
+  ROUTES.HutangPiutang,
 ]);
 
 // Created once at module load so the component identity stays stable.
@@ -123,6 +125,11 @@ export function RootNavigator() {
         name={ROUTES.RiwayatBeli}
         component={RiwayatBeliScreen}
         options={{ title: 'Riwayat Beli' }}
+      />
+      <Stack.Screen
+        name={ROUTES.HutangPiutang}
+        component={HutangPiutangScreen}
+        options={{ title: 'Hutang dan Piutang' }}
       />
       <Stack.Screen
         name={ROUTES.PelangganPemasok}

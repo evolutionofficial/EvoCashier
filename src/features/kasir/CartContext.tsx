@@ -24,7 +24,9 @@ export interface CartValue {
   extraFee: number;
   /** Note for the whole sale. */
   note: string;
+  /** Customer for a kasbon sale; null when no customer is chosen. */
   customerId: number | null;
+  setCustomerId: (id: number | null) => void;
   totals: SaleTotals;
   itemCount: number;
   add: (product: CartProduct, qty?: number, note?: string) => void;
@@ -47,8 +49,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [discount, setDiscountState] = useState<Discount | undefined>(undefined);
   const [extraFee, setExtraFeeState] = useState(0);
   const [note, setNoteState] = useState('');
-  // Customer selection arrives with the credit (kasbon) card; until then sales have no customer.
-  const [customerId] = useState<number | null>(null);
+  const [customerId, setCustomerIdState] = useState<number | null>(null);
 
   const add = useCallback((product: CartProduct, qty = 1, lineNote?: string) => {
     setLines((prev) => addLine(prev, product, qty, lineNote));
@@ -79,11 +80,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setNoteState(text);
   }, []);
 
+  const setCustomerId = useCallback((id: number | null) => {
+    setCustomerIdState(id);
+  }, []);
+
   const clear = useCallback(() => {
     setLines([]);
     setDiscountState(undefined);
     setExtraFeeState(0);
     setNoteState('');
+    setCustomerIdState(null);
   }, []);
 
   const totals = useMemo(
@@ -99,6 +105,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     extraFee,
     note,
     customerId,
+    setCustomerId,
     totals,
     itemCount,
     add,
