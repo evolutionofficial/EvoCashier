@@ -1,4 +1,4 @@
-import { formatDateID, formatPercent, formatRupiah, nowIso } from '../format';
+import { formatDateID, formatDateTimeID, formatPercent, formatRupiah, nowIso } from '../format';
 
 describe('formatPercent', () => {
   it('shows one decimal with a comma', () => {
@@ -51,5 +51,16 @@ describe('formatDateID', () => {
 describe('nowIso', () => {
   it('returns a local ISO string without timezone suffix', () => {
     expect(nowIso()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
+  });
+});
+
+describe('formatDateTimeID', () => {
+  it('formats date and hour:minute, dropping seconds', () => {
+    expect(formatDateTimeID('2026-12-06T22:05:09')).toBe('6 Des 2026 22:05');
+    expect(formatDateTimeID('2026-12-06T22:30:00')).toBe('6 Des 2026 22:30');
+  });
+
+  it('rejects a value without a time part', () => {
+    expect(() => formatDateTimeID('2026-12-06')).toThrow();
   });
 });
