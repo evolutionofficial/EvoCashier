@@ -4,6 +4,11 @@ describe('parseQty', () => {
   it('accepts comma and dot as decimal separator', () => {
     expect(parseQty('1,5')).toBe(1.5);
     expect(parseQty('1.5')).toBe(1.5);
+    expect(parseQty('0.500')).toBe(0.5);
+    expect(parseQty('1.500')).toBe(1500);
+    expect(parseQty('12.000')).toBe(12000);
+    expect(parseQty('1.250,5')).toBe(1250.5);
+    expect(parseQty('1.50')).toBe(1.5);
   });
 
   it('returns null for empty, non-numeric, and negative input', () => {

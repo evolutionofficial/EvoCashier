@@ -7,11 +7,18 @@ export function groupThousands(digits: string): string {
 }
 
 /**
- * Parses a typed quantity. "," and "." are both decimal separators.
+ * Parses a typed quantity. "," is the decimal separator and a single "." is also read as
+ * decimal ("1.5" = 1.5), except dot-grouped thousands with exactly three digits per group,
+ * which match what formatQty prints ("1.500" = 1500, "12.000" = 12000).
  * Returns null for empty, non-numeric, or negative input.
  */
 export function parseQty(input: string): number | null {
   const s = input.trim();
+  // Dot-grouped thousands as shown by formatQty ("1.500" = 1500, "1.250,5" = 1250.5).
+  if (/^[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/.test(s)) {
+    const n = Number(s.replace(/\./g, '').replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  }
   if (!/^\d*[.,]?\d*$/.test(s) || !/\d/.test(s)) return null;
   const n = Number(s.replace(',', '.'));
   return Number.isFinite(n) ? n : null;
