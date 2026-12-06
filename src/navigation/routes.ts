@@ -4,6 +4,9 @@
 export const ROUTES = {
   Beranda: 'Beranda',
   Kasir: 'Kasir',
+  KasirKeranjang: 'KasirKeranjang',
+  KasirBayar: 'KasirBayar',
+  KasirStruk: 'KasirStruk',
   Stok: 'Stok',
   Menu: 'Menu',
   BeliBahan: 'BeliBahan',
@@ -26,6 +29,9 @@ export type RouteName = (typeof ROUTES)[keyof typeof ROUTES];
 export type RootStackParamList = {
   Beranda: undefined;
   Kasir: undefined;
+  KasirKeranjang: undefined;
+  KasirBayar: undefined;
+  KasirStruk: { saleId: number; change?: number };
   Stok: undefined;
   Menu: undefined;
   BeliBahan: undefined;

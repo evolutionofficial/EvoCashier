@@ -6,6 +6,10 @@ import { DetailBahanScreen } from '../screens/DetailBahanScreen';
 import { FormBahanScreen } from '../screens/FormBahanScreen';
 import { FormMenuScreen } from '../screens/FormMenuScreen';
 import { HomeScreen } from '../screens/HomeScreen';
+import { KasirBayarScreen } from '../screens/KasirBayarScreen';
+import { KasirKeranjangScreen } from '../screens/KasirKeranjangScreen';
+import { KasirScreen } from '../screens/KasirScreen';
+import { KasirStrukScreen } from '../screens/KasirStrukScreen';
 import { BahanRusakScreen } from '../screens/BahanRusakScreen';
 import { MenuScreen } from '../screens/MenuScreen';
 import { OpnameScreen } from '../screens/OpnameScreen';
@@ -44,8 +48,6 @@ const placeholderScreens = FEATURES.filter((f) => !BUILT_FEATURE_ROUTES.has(f.ro
   component: placeholderFor(f.label),
 }));
 
-const KasirPlaceholder = placeholderFor('Kasir');
-
 export function RootNavigator() {
   return (
     <Stack.Navigator initialRouteName={ROUTES.Beranda}>
@@ -56,7 +58,22 @@ export function RootNavigator() {
       />
       <Stack.Screen
         name={ROUTES.Kasir}
-        component={KasirPlaceholder}
+        component={KasirScreen}
+        options={{ headerShown: false }}
+      />
+      <Stack.Screen
+        name={ROUTES.KasirKeranjang}
+        component={KasirKeranjangScreen}
+        options={{ headerShown: true, title: 'Keranjang' }}
+      />
+      <Stack.Screen
+        name={ROUTES.KasirBayar}
+        component={KasirBayarScreen}
+        options={{ headerShown: true, title: 'Bayar' }}
+      />
+      <Stack.Screen
+        name={ROUTES.KasirStruk}
+        component={KasirStrukScreen}
         options={{ headerShown: false }}
       />
       <Stack.Screen name={ROUTES.Stok} component={StokScreen} options={{ title: 'Stok' }} />
