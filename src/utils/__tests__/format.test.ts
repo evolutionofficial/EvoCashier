@@ -1,4 +1,17 @@
-import { formatDateID, formatRupiah, nowIso } from '../format';
+import { formatDateID, formatPercent, formatRupiah, nowIso } from '../format';
+
+describe('formatPercent', () => {
+  it('shows one decimal with a comma', () => {
+    expect(formatPercent(0.375)).toBe('37,5%');
+    expect(formatPercent(0.57)).toBe('57,0%');
+    expect(formatPercent(0.2833)).toBe('28,3%');
+  });
+
+  it('keeps the sign for negative margins', () => {
+    expect(formatPercent(-0.2)).toBe('-20,0%');
+    expect(formatPercent(0)).toBe('0,0%');
+  });
+});
 
 describe('formatRupiah', () => {
   it('formats thousands with dots and no decimals', () => {

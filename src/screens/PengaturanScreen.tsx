@@ -1,0 +1,145 @@
+import { useEffect, useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+
+import { Button } from '../components/ui/Button';
+import { QtyInput } from '../components/ui/QtyInput';
+import { Screen } from '../components/ui/Screen';
+import { TextField } from '../components/ui/TextField';
+import { useDb } from '../db/DbProvider';
+import { UserError } from '../repo/errors';
+import { loadSettings, saveSettings } from '../repo/settingsRepo';
+import { colors, fontSize, spacing } from '../theme';
+import { showError } from '../utils/alert';
+import { formatQty, parseQty } from '../utils/numbers';
+
+export function PengaturanScreen() {
+  const db = useDb();
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [businessName, setBusinessName] = useState('');
+  const [receiptFooter, setReceiptFooter] = useState('');
+  const [targetText, setTargetText] = useState('');
+  const [lowStockText, setLowStockText] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    loadSettings(db).then(
+      (s) => {
+        if (cancelled) return;
+        setBusinessName(s.businessName);
+        setReceiptFooter(s.receiptFooter);
+        setTargetText(formatQty(s.targetMarginPercent));
+        setLowStockText(formatQty(s.lowStockAlert));
+        setLoading(false);
+      },
+      (e: unknown) => {
+        if (cancelled) return;
+        setLoadError(e instanceof Error ? e.message : String(e));
+        setLoading(false);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [db]);
+
+  async function save() {
+    setSaving(true);
+    try {
+      const target = parseQty(targetText);
+      if (target === null) {
+        throw new UserError('Target margin harus berupa angka');
+      }
+      const low = lowStockText.trim() === '' ? 0 : parseQty(lowStockText);
+      if (low === null) {
+        throw new UserError('Batas stok menipis harus berupa angka');
+      }
+      await saveSettings(db, {
+        businessName,
+        receiptFooter,
+        targetMarginPercent: target,
+        lowStockAlert: low,
+      });
+      Alert.alert('Tersimpan', 'Pengaturan sudah disimpan.');
+    } catch (e) {
+      showError(e);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loadError) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.negative}>{loadError}</Text>
+      </View>
+    );
+  }
+  if (loading) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.muted}>Memuat...</Text>
+      </View>
+    );
+  }
+
+  return (
+    <Screen>
+      <TextField
+        label="Nama usaha"
+        value={businessName}
+        onChangeText={setBusinessName}
+        placeholder="Contoh: Warung Sari"
+        hint="Tampil di Beranda."
+      />
+
+      <TextField
+        label="Footer struk"
+        value={receiptFooter}
+        onChangeText={setReceiptFooter}
+        placeholder="Contoh: Terima kasih"
+      />
+
+      <QtyInput
+        label="Target margin (%)"
+        value={targetText}
+        onChangeText={setTargetText}
+        placeholder="40"
+        hint="Angka 1 sampai 99. Dipakai untuk saran harga jual."
+      />
+
+      <QtyInput
+        label="Batas stok menipis"
+        value={lowStockText}
+        onChangeText={setLowStockText}
+        placeholder="1"
+        hint="Disiapkan untuk peringatan stok berikutnya."
+      />
+
+      <Button
+        title="Simpan"
+        onPress={save}
+        disabled={saving || businessName.trim() === ''}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xl,
+    backgroundColor: colors.background,
+  },
+  muted: {
+    fontSize: fontSize.body,
+    color: colors.textMuted,
+  },
+  negative: {
+    fontSize: fontSize.body,
+    color: colors.negative,
+  },
+});

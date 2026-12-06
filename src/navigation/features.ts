@@ -1,12 +1,12 @@
 import type { ComponentProps } from 'react';
 import type { Ionicons } from '@expo/vector-icons';
 
-import { ROUTES, type RouteName } from './routes';
+import { ROUTES, type ParamlessRouteName } from './routes';
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
 export interface Feature {
-  route: Exclude<RouteName, typeof ROUTES.Beranda | typeof ROUTES.Kasir>;
+  route: Exclude<ParamlessRouteName, typeof ROUTES.Beranda | typeof ROUTES.Kasir>;
   label: string;
   icon: IoniconName;
 }

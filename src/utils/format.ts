@@ -14,6 +14,12 @@ export function formatRupiah(n: number): string {
   return `${rounded < 0 ? '-' : ''}Rp${digits}`;
 }
 
+/** Percent from a fraction with one decimal and a comma, e.g. 0.375 -> "37,5%", -0.2 -> "-20,0%". */
+export function formatPercent(fraction: number): string {
+  const tenths = Math.round(fraction * 1000) / 10;
+  return `${tenths.toFixed(1).replace('.', ',')}%`;
+}
+
 /** Formats the date part of an ISO local string, e.g. "2026-12-06T10:00:00" -> "6 Des 2026". */
 export function formatDateID(iso: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
