@@ -41,14 +41,15 @@ export async function openDb(name = REAL_DB_NAME): Promise<Db> {
   return db;
 }
 
-/** Deletes a database file by name. A database that does not exist is not an error. */
+/**
+ * Deletes a database file by name. Failures are ignored on purpose: expo-sqlite words the
+ * "no such database" error differently per platform, and callers that need a clean file
+ * check for it themselves (see enterDemo).
+ */
 export async function deleteDb(name: string): Promise<void> {
   try {
     await SQLite.deleteDatabaseAsync(name);
-  } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
-    if (!/no such|not exist|tidak ada|ENOENT/i.test(message)) {
-      throw e;
-    }
+  } catch {
+    // Nothing to delete, or it could not be removed; the caller verifies the result.
   }
 }
