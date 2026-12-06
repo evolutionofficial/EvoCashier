@@ -53,3 +53,8 @@ export function nowIso(): string {
     `T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
   );
 }
+
+/** Period label for reports: "6 Des 2026" for one day, otherwise "1 Des 2026 sampai 6 Des 2026". */
+export function formatPeriod(from: string, to: string): string {
+  return from === to ? formatDateID(from) : `${formatDateID(from)} sampai ${formatDateID(to)}`;
+}

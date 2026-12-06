@@ -1,4 +1,4 @@
-import { dailySeries, paymentBreakdown, percentChange, topProducts } from '../stats';
+import { dailySeries, hourlyBuckets, paymentBreakdown, percentChange, topProducts } from '../stats';
 
 describe('dailySeries', () => {
   it('fills days without sales with zeros and sums per day', () => {
@@ -66,5 +66,35 @@ describe('paymentBreakdown', () => {
       { method: 'qris', amount: 5000 },
       { method: 'transfer', amount: 0 },
     ]);
+  });
+});
+
+describe('hourlyBuckets', () => {
+  it('always returns 24 hours and counts sales per hour', () => {
+    const buckets = hourlyBuckets([
+      { soldAt: '2026-12-06T09:05:00', total: 15000 },
+      { soldAt: '2026-12-06T09:40:00', total: 10000 },
+      { soldAt: '2026-12-06T14:00:00', total: 20000 },
+    ]);
+    expect(buckets).toHaveLength(24);
+    expect(buckets.map((b) => b.hour)).toEqual(Array.from({ length: 24 }, (_, i) => i));
+    expect(buckets[9]).toEqual({ hour: 9, count: 2, total: 25000 });
+    expect(buckets[14]).toEqual({ hour: 14, count: 1, total: 20000 });
+    const others = buckets.filter((b) => b.hour !== 9 && b.hour !== 14);
+    expect(others).toHaveLength(22);
+    for (const b of others) {
+      expect(b.count).toBe(0);
+      expect(b.total).toBe(0);
+    }
+  });
+
+  it('returns 24 zero buckets when there are no sales', () => {
+    const buckets = hourlyBuckets([]);
+    expect(buckets).toHaveLength(24);
+    expect(buckets.every((b) => b.count === 0 && b.total === 0)).toBe(true);
+  });
+
+  it('rejects a malformed timestamp', () => {
+    expect(() => hourlyBuckets([{ soldAt: '2026-12-06', total: 1 }])).toThrow();
   });
 });

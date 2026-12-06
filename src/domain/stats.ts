@@ -110,3 +110,23 @@ export function paymentBreakdown(
     amount: totals[method],
   }));
 }
+
+/**
+ * Transaction count and total per hour of day. Always 24 entries, hour 0 to 23 in order.
+ * The hour is read from the HH part of soldAt ("YYYY-MM-DDTHH:mm:ss").
+ */
+export function hourlyBuckets(
+  sales: { soldAt: string; total: number }[],
+): { hour: number; count: number; total: number }[] {
+  const out = Array.from({ length: 24 }, (_, hour) => ({ hour, count: 0, total: 0 }));
+  for (const s of sales) {
+    const match = /^\d{4}-\d{2}-\d{2}T(\d{2})/.exec(s.soldAt);
+    const hour = match ? Number(match[1]) : NaN;
+    if (!Number.isInteger(hour) || hour > 23) {
+      throw new Error('soldAt harus berformat YYYY-MM-DDTHH:mm:ss');
+    }
+    out[hour].count += 1;
+    out[hour].total += s.total;
+  }
+  return out;
+}

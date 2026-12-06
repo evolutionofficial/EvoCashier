@@ -1,26 +1,41 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ChartPlaceholder } from '../components/ChartPlaceholder';
+import { BarChart } from '../components/charts/BarChart';
+import { HorizontalBars } from '../components/charts/HorizontalBars';
+import { shortLabel } from '../components/charts/layout';
+import { StackedBar } from '../components/charts/StackedBar';
+import { Card } from '../components/ui/Card';
+import { Chip } from '../components/ui/Chip';
+import { EmptyState } from '../components/ui/EmptyState';
 import { FeatureTile } from '../components/FeatureTile';
 import { useDb } from '../db/DbProvider';
 import { useFocusLoad } from '../hooks/useFocusLoad';
 import { FEATURES } from '../navigation/features';
 import { ROUTES, type RootStackParamList } from '../navigation/routes';
-import { inventorySummary } from '../repo/ingredientRepo';
+import { dashboardData, type DashboardData } from '../repo/reportRepo';
 import { getSetting } from '../repo/settingsRepo';
-import { colors, fontSize, radius, spacing } from '../theme';
-import { formatDateID, formatRupiah, nowIso } from '../utils/format';
+import { chartColors, colors, fontSize, radius, spacing } from '../theme';
+import { formatDateID, formatPercent, formatRupiah, nowIso } from '../utils/format';
+import { METHOD_LABEL } from '../utils/labels';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Beranda'>;
+
+type PeriodDays = 7 | 30;
 
 export function HomeScreen({ navigation }: Props) {
   const db = useDb();
   // Computed once per mount; "today" is the device-local date.
   const today = useMemo(() => formatDateID(nowIso()), []);
-  const stock = useFocusLoad(() => inventorySummary(db), [db]);
+  const [days, setDays] = useState<PeriodDays>(7);
+  const dash = useFocusLoad<DashboardData>(
+    () => dashboardData(db, { today: nowIso().slice(0, 10), days }),
+    [db, days],
+  );
   const business = useFocusLoad(() => getSetting(db, 'business_name'), [db]);
+
+  const d = dash.data;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -37,36 +52,92 @@ export function HomeScreen({ navigation }: Props) {
         <Text style={styles.cashierButtonText}>Buka Kasir</Text>
       </Pressable>
 
-      {stock.data ? (
-        <View style={styles.stockCard}>
-          {stock.data.lowCount > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => navigation.navigate(ROUTES.Stok)}
-              style={({ pressed }) => [pressed && styles.pressed]}
-            >
-              <Text style={styles.lowStockText}>
-                Stok menipis: {stock.data.lowCount} bahan
-              </Text>
-            </Pressable>
-          ) : null}
-          <Text style={styles.stockText}>
-            Nilai persediaan: {formatRupiah(stock.data.totalValue)}
-          </Text>
-        </View>
+      {d ? (
+        <Card>
+          <Text style={styles.sectionTitle}>Hari ini</Text>
+          <View style={styles.summaryRow}>
+            <SummaryItem label="Penjualan" value={formatRupiah(d.todayNetSales)} />
+            <SummaryItem label="Laba kotor" value={formatRupiah(d.todayGrossProfit)} />
+            <SummaryItem label="Transaksi" value={String(d.todayCount)} />
+          </View>
+          <ChangeText change={d.todayVsYesterday} reference="kemarin" />
+        </Card>
       ) : null}
 
-      <View style={styles.summaryCard}>
-        <Text style={styles.sectionTitle}>Hari ini</Text>
-        <View style={styles.summaryRow}>
-          <SummaryItem label="Penjualan" value={formatRupiah(0)} />
-          <SummaryItem label="Laba kotor" value={formatRupiah(0)} />
-          <SummaryItem label="Transaksi" value="0" />
-        </View>
-      </View>
+      {d ? (
+        <Card>
+          <View style={styles.progressHead}>
+            <Text style={styles.sectionTitle}>Progres toko</Text>
+            <View style={styles.chipRow}>
+              <Chip label="7 hari" selected={days === 7} onPress={() => setDays(7)} />
+              <Chip label="30 hari" selected={days === 30} onPress={() => setDays(30)} />
+            </View>
+          </View>
+          <View style={styles.summaryRow}>
+            <SummaryItem label="Penjualan" value={formatRupiah(d.period.netSales)} />
+            <SummaryItem label="Laba kotor" value={formatRupiah(d.period.grossProfit)} />
+            <SummaryItem label="Transaksi" value={String(d.period.salesCount)} />
+          </View>
+          <ChangeText change={d.period.change} reference="periode sebelumnya" />
+        </Card>
+      ) : null}
 
-      <ChartPlaceholder title="Penjualan 7 hari" />
-      <ChartPlaceholder title="Menu terlaris" />
+      {d && d.period.salesCount === 0 ? (
+        <Card>
+          <EmptyState title="Belum ada penjualan. Mulai dari Buka Kasir." />
+        </Card>
+      ) : null}
+
+      {d && d.period.salesCount > 0 ? (
+        <>
+          <Card>
+            <Text style={styles.sectionTitle}>Penjualan dan laba kotor</Text>
+            <BarChart
+              labels={d.series.map((p) => shortLabel(p.date))}
+              series={[
+                { name: 'Penjualan', color: chartColors.sales, values: d.series.map((p) => p.sales) },
+                { name: 'Laba kotor', color: chartColors.profit, values: d.series.map((p) => p.grossProfit) },
+              ]}
+            />
+          </Card>
+
+          <Card>
+            <Text style={styles.sectionTitle}>Menu terlaris</Text>
+            <HorizontalBars
+              rows={d.topProducts.map((p) => ({ label: p.name, value: p.qty }))}
+              formatValue={(n) => `${n} porsi`}
+            />
+          </Card>
+
+          <Card>
+            <Text style={styles.sectionTitle}>Metode bayar</Text>
+            <StackedBar parts={paymentParts(d.payments)} />
+          </Card>
+        </>
+      ) : null}
+
+      {d ? (
+        <Card>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => navigation.navigate(ROUTES.Stok)}
+            style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+          >
+            <Text style={styles.stockText}>Nilai persediaan: {formatRupiah(d.inventory.totalValue)}</Text>
+            {d.inventory.lowCount > 0 ? (
+              <Text style={styles.lowStockText}>Stok menipis: {d.inventory.lowCount} bahan</Text>
+            ) : null}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => navigation.navigate(ROUTES.HutangPiutang)}
+            style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+          >
+            <Text style={styles.stockText}>Piutang {formatRupiah(d.debts.receivable)}</Text>
+            <Text style={styles.stockText}>Hutang {formatRupiah(d.debts.payable)}</Text>
+          </Pressable>
+        </Card>
+      ) : null}
 
       <View style={styles.grid}>
         {FEATURES.map((f) => (
@@ -80,6 +151,29 @@ export function HomeScreen({ navigation }: Props) {
       </View>
     </ScrollView>
   );
+}
+
+function paymentParts(payments: DashboardData['payments']) {
+  const colorOf = { cash: chartColors.cash, qris: chartColors.qris, transfer: chartColors.transfer };
+  return payments.map((p) => ({
+    label: METHOD_LABEL[p.method],
+    value: p.amount,
+    color: colorOf[p.method],
+  }));
+}
+
+/** Percent change with its direction, or a note when there is nothing to compare with. */
+function ChangeText({ change, reference }: { change: number | null; reference: string }) {
+  if (change === null) {
+    return <Text style={styles.changeMuted}>belum ada pembanding</Text>;
+  }
+  if (change > 0) {
+    return <Text style={styles.changePositive}>naik {formatPercent(change)} dari {reference}</Text>;
+  }
+  if (change < 0) {
+    return <Text style={styles.changeNegative}>turun {formatPercent(-change)} dari {reference}</Text>;
+  }
+  return <Text style={styles.changeMuted}>sama dengan {reference}</Text>;
 }
 
 function SummaryItem({ label, value }: { label: string; value: string }) {
@@ -124,35 +218,21 @@ const styles = StyleSheet.create({
     fontSize: fontSize.heading,
     fontWeight: '700',
   },
-  stockCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  lowStockText: {
-    fontSize: fontSize.body,
-    fontWeight: '600',
-    color: colors.negative,
-  },
-  stockText: {
-    fontSize: fontSize.body,
-    color: colors.text,
-  },
-  summaryCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
   sectionTitle: {
     fontSize: fontSize.title,
     fontWeight: '600',
     color: colors.text,
+  },
+  progressHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -171,6 +251,35 @@ const styles = StyleSheet.create({
     fontSize: fontSize.caption,
     color: colors.textMuted,
     marginTop: spacing.xs,
+  },
+  changePositive: {
+    fontSize: fontSize.caption,
+    fontWeight: '600',
+    color: colors.positive,
+    textAlign: 'center',
+  },
+  changeNegative: {
+    fontSize: fontSize.caption,
+    fontWeight: '600',
+    color: colors.negative,
+    textAlign: 'center',
+  },
+  changeMuted: {
+    fontSize: fontSize.caption,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  line: {
+    gap: spacing.xs,
+  },
+  stockText: {
+    fontSize: fontSize.body,
+    color: colors.text,
+  },
+  lowStockText: {
+    fontSize: fontSize.body,
+    fontWeight: '600',
+    color: colors.negative,
   },
   grid: {
     flexDirection: 'row',

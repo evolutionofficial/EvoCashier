@@ -34,3 +34,12 @@ export const radius = {
   md: 12,
   lg: 16,
 } as const;
+
+// Series colors for charts. Payment methods also carry a text label in every legend.
+export const chartColors = {
+  sales: colors.primary,
+  profit: colors.positive,
+  cash: '#B45309',
+  qris: '#7C3AED',
+  transfer: '#0E7490',
+} as const;
