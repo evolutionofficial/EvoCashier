@@ -39,6 +39,7 @@ npm run lint         # expo lint
 - `src/components`: komponen UI bersama dan grafik.
 - `src/export`: laporan PDF dan Excel. `src/receipt`: struk.
 - `src/backup`: backup dan restore berkas JSON.
+- `src/demo`: mode demo (data contoh dan penanda mode).
 
 ## Membuat APK
 
@@ -53,6 +54,10 @@ Hasilnya berupa tautan unduh APK. Profil `production` membuat app bundle untuk P
 ## Data dan backup
 
 Semua data tersimpan di HP ini saja. Tidak ada server atau login. Karena itu buat backup secara berkala lewat menu Backup, lalu simpan berkasnya ke Google Drive atau kirim ke WhatsApp sendiri. Aplikasi akan mengingatkan bila sudah 7 hari sejak backup terakhir.
+
+## Mode demo
+
+Di Pengaturan, tombol **Coba mode demo** membuka data contoh (usaha "Kedai Contoh") di berkas database terpisah `evocashier-demo.db`. Data asli di `evocashier.db` tidak dibaca dan tidak ditulis selama demo. Beranda menampilkan kotak oranye selama demo. Tombol **Keluar dari mode demo** menghapus data contoh dan mengembalikan Anda ke data asli. Status demo disimpan di berkas penanda `demo-mode.flag`.
 
 
 ## Build APK lewat GitHub Actions (tanpa akun Expo)

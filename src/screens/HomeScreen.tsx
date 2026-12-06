@@ -11,7 +11,8 @@ import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
 import { FeatureTile } from '../components/FeatureTile';
 import { backupReminder, getLastBackupAt, hasAnyData } from '../backup/backupRepo';
-import { useDb } from '../db/DbProvider';
+import { useDb, useDemo } from '../db/DbProvider';
+import { confirmExitDemo } from '../demo/demoActions';
 import { useFocusLoad } from '../hooks/useFocusLoad';
 import { FEATURES } from '../navigation/features';
 import { ROUTES, type RootStackParamList } from '../navigation/routes';
@@ -27,6 +28,7 @@ type PeriodDays = 7 | 30;
 
 export function HomeScreen({ navigation }: Props) {
   const db = useDb();
+  const { isDemo, busy, exitDemo } = useDemo();
   // Computed once per mount; "today" is the device-local date.
   const today = useMemo(() => formatDateID(nowIso()), []);
   const [days, setDays] = useState<PeriodDays>(7);
@@ -45,6 +47,20 @@ export function HomeScreen({ navigation }: Props) {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      {isDemo ? (
+        <View style={styles.demoBanner}>
+          <Text style={styles.demoText}>MODE DEMO: data contoh, bukan data asli</Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            onPress={() => confirmExitDemo(exitDemo)}
+            style={({ pressed }) => [pressed && styles.pressed]}
+          >
+            <Text style={styles.demoLink}>Keluar demo</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       <View>
         <Text style={styles.businessName}>{business.data ?? ''}</Text>
         <Text style={styles.date}>{today}</Text>
@@ -58,7 +74,7 @@ export function HomeScreen({ navigation }: Props) {
         <Text style={styles.cashierButtonText}>Buka Kasir</Text>
       </Pressable>
 
-      {reminder.data?.show ? (
+      {reminder.data?.show && !isDemo ? (
         <Pressable
           accessibilityRole="button"
           onPress={() => navigation.navigate(ROUTES.Backup)}
@@ -259,6 +275,30 @@ const styles = StyleSheet.create({
     fontSize: fontSize.body,
     fontWeight: '600',
     color: colors.primary,
+  },
+  demoBanner: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.warningSurface,
+    borderWidth: 1,
+    borderColor: colors.warning,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  demoText: {
+    flexShrink: 1,
+    fontSize: fontSize.body,
+    fontWeight: '700',
+    color: colors.warningText,
+  },
+  demoLink: {
+    fontSize: fontSize.body,
+    fontWeight: '600',
+    color: colors.warningText,
+    textDecorationLine: 'underline',
   },
   sectionTitle: {
     fontSize: fontSize.title,

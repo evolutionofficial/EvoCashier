@@ -3,11 +3,12 @@ import * as SQLite from 'expo-sqlite';
 import { migrate } from './migrate';
 import type { Db } from './types';
 
-const DB_NAME = 'evocashier.db';
+const REAL_DB_NAME = 'evocashier.db';
+export const DEMO_DB_NAME = 'evocashier-demo.db';
 
-/** Opens the on-device database, applies migrations, and returns the wrapped handle. */
-export async function openDb(): Promise<Db> {
-  const raw = await SQLite.openDatabaseAsync(DB_NAME);
+/** Opens an on-device database by name, applies migrations, and returns the wrapped handle. */
+export async function openDb(name = REAL_DB_NAME): Promise<Db> {
+  const raw = await SQLite.openDatabaseAsync(name);
 
   const db: Db = {
     execAsync(sql) {
@@ -31,8 +32,23 @@ export async function openDb(): Promise<Db> {
       });
       return result as T;
     },
+    closeAsync() {
+      return raw.closeAsync();
+    },
   };
 
   await migrate(db);
   return db;
+}
+
+/** Deletes a database file by name. A database that does not exist is not an error. */
+export async function deleteDb(name: string): Promise<void> {
+  try {
+    await SQLite.deleteDatabaseAsync(name);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    if (!/no such|not exist|tidak ada|ENOENT/i.test(message)) {
+      throw e;
+    }
+  }
 }

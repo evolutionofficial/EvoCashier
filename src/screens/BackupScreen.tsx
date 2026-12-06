@@ -5,7 +5,7 @@ import { Alert, StyleSheet, Text } from 'react-native';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Screen } from '../components/ui/Screen';
-import { useDb } from '../db/DbProvider';
+import { useDb, useDemo } from '../db/DbProvider';
 import { useFocusLoad } from '../hooks/useFocusLoad';
 import {
   backupReminder,
@@ -42,6 +42,7 @@ type Busy = 'share' | 'pick' | 'restore' | null;
 
 export function BackupScreen({ navigation }: Props) {
   const db = useDb();
+  const { isDemo } = useDemo();
   const [busy, setBusy] = useState<Busy>(null);
   const [pending, setPending] = useState<PendingRestore | null>(null);
 
@@ -108,6 +109,12 @@ export function BackupScreen({ navigation }: Props) {
 
   return (
     <Screen>
+      {isDemo ? (
+        <Card>
+          <Text style={styles.warning}>Sedang mode demo. Backup berisi data contoh, bukan data asli.</Text>
+        </Card>
+      ) : null}
+
       <Card>
         <Text style={styles.title}>Status backup</Text>
         {s ? (
