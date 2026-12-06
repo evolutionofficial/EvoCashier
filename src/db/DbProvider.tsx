@@ -117,6 +117,10 @@ export function DbProvider({ children }: { children: ReactNode }) {
         await deleteDb(DEMO_DB_NAME);
         const demo = await openDb(DEMO_DB_NAME);
         try {
+          const leftover = await demo.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM ingredients');
+          if ((leftover?.n ?? 0) > 0) {
+            throw new Error('Data demo lama tidak bisa dihapus');
+          }
           await seedDemo(demo, new Date());
           writeDemoFlag(true);
         } catch (e) {
@@ -125,9 +129,9 @@ export function DbProvider({ children }: { children: ReactNode }) {
           throw e;
         }
         show({ mode: 'demo', db: demo });
-      } catch {
+      } catch (e) {
         await restoreFromFlag();
-        throw new UserError('Mode demo belum bisa disiapkan. Data asli tidak berubah.');
+        throw new UserError(`Mode demo belum bisa disiapkan (${errorMessage(e)}). Data asli tidak berubah.`);
       }
     });
   }, [runSwitch, show, restoreFromFlag]);
@@ -140,9 +144,9 @@ export function DbProvider({ children }: { children: ReactNode }) {
         await deleteDb(DEMO_DB_NAME);
         writeDemoFlag(false);
         show({ mode: 'real', db: await openDb() });
-      } catch {
+      } catch (e) {
         await restoreFromFlag();
-        throw new UserError('Gagal keluar dari mode demo. Coba lagi.');
+        throw new UserError(`Gagal keluar dari mode demo (${errorMessage(e)}). Coba lagi.`);
       }
     });
   }, [runSwitch, show, restoreFromFlag]);
