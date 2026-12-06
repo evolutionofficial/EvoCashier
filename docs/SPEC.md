@@ -7,7 +7,7 @@ Stack: Expo (React Native) + TypeScript, SQLite lokal (expo-sqlite), React Navig
 ## Konvensi
 
 - Uang (harga, total, bayar, biaya) = bilangan bulat Rupiah (`INTEGER`).
-- Biaya per satuan dasar (`avg_cost`, `unit_cost`, `unit_hpp`) = `REAL`, karena bisa pecahan (Rp20 per gram, Rp0,5 per ml). Dibulatkan hanya saat menjadi total uang: `Math.round`.
+- Biaya per satuan dasar (`avg_cost`, `unit_cost`, `unit_hpp`) = `REAL`, karena bisa pecahan (Rp20 per gram, Rp0,5 per ml). Dibulatkan hanya saat menjadi total uang dengan `roundRp` (`src/domain/money.ts`): bulat setengah menjauhi nol, simetris untuk nilai negatif, tidak pernah `-0`.
 - Jumlah bahan = `REAL` dalam satuan dasar (`g`, `ml`, `pcs`).
 - Waktu = string ISO lokal perangkat `YYYY-MM-DDTHH:mm:ss`. Tanggal laporan = bagian `YYYY-MM-DD`.
 - Kode domain (`src/domain`) adalah fungsi murni TypeScript: tanpa import React, expo, atau database. Semua aturan hitung ada di sini dan wajib dites.
@@ -16,7 +16,7 @@ Stack: Expo (React Native) + TypeScript, SQLite lokal (expo-sqlite), React Navig
 
 **Nilai stok dan harga rata-rata**
 
-- Nilai stok = `Math.round(stockQty * avgCost)`.
+- Nilai stok = `roundRp(stockQty * avgCost)`.
 - Contoh wajib: tepung beli 1 kg (1000 g) Rp20.000 → avgCost 20 per gram. Sisa 500 g → nilai Rp10.000.
 - Beli baru: `newAvg = (stockQty * avgCost + totalPrice) / (stockQty + qtyBase)`. Jika `stockQty <= 0`, nilai lama diabaikan: `newAvg = totalPrice / qtyBase`. `qtyBase <= 0` → lempar error.
 - Satuan beli punya `factor_to_base` (1 kg = 1000 g). `qtyBase = qty * factor`.
@@ -31,13 +31,13 @@ Stack: Expo (React Native) + TypeScript, SQLite lokal (expo-sqlite), React Navig
 
 - Pemakaian bahan per bahan = `sum(saleQty * recipeItem.qtyBase / recipe.yieldQty)`.
 - Setiap bahan terpakai menjadi satu pergerakan stok `type='sale'`, `qty_base` negatif, `unit_cost` = avgCost saat itu.
-- `sale_items.unit_hpp` menyimpan HPP per porsi saat transaksi (snapshot). `sales.hpp_total = Math.round(sum(qty * unit_hpp))`.
+- `sale_items.unit_hpp` menyimpan HPP per porsi saat transaksi (snapshot). `sales.hpp_total = roundRp(sum(qty * unit_hpp))`.
 - Stok minus diperbolehkan (tidak memblokir kasir).
 - Void: pergerakan kebalikan, `type='void'`, `qty_base` dibalik tanda, `unit_cost` sama dengan yang asli.
 
 **Opname dan bahan rusak**
 
-- Opname: `diff = counted - systemQty`. Jika 0 tidak ada pergerakan. Selain itu pergerakan `type='opname'`, `qty_base = diff`, `unit_cost = avgCost`. Nilai = `Math.round(diff * avgCost)` (negatif = rugi).
+- Opname: `diff = counted - systemQty`. Jika 0 tidak ada pergerakan. Selain itu pergerakan `type='opname'`, `qty_base = diff`, `unit_cost = avgCost`. Nilai = `roundRp(diff * avgCost)` (negatif = rugi).
 - Bahan rusak: pergerakan `type='waste'`, `qty_base = -qty` (qty harus > 0), `unit_cost = avgCost`, `reason` wajib.
 
 **Laba rugi (akrual)**

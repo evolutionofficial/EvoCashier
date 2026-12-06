@@ -1,6 +1,8 @@
 // Stock movement rules: sales consumption, voids, stock opname and waste.
 // Pure functions only. Rules follow docs/SPEC.md "Aturan hitung".
 
+import { roundRp } from './money';
+
 export type MovementType = 'purchase' | 'sale' | 'void' | 'waste' | 'opname' | 'adjust';
 
 export interface StockMovement {
@@ -14,7 +16,7 @@ export interface StockMovement {
 
 /** Monetary value of a movement in whole Rupiah (negative = stock went out). */
 export function movementValue(m: StockMovement): number {
-  return Math.round(m.qtyBase * m.unitCost);
+  return roundRp(m.qtyBase * m.unitCost);
 }
 
 export interface RecipeForConsumption {

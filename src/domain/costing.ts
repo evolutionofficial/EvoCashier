@@ -1,9 +1,10 @@
+import { roundRp } from './money';
 // Stock valuation, average cost, HPP (cost of goods per portion), margin and
 // suggested price. Pure functions only. Rules follow docs/SPEC.md "Aturan hitung".
 
 /** Stock value in whole Rupiah. Negative stock gives a negative value. */
 export function stockValue(stockQty: number, avgCost: number): number {
-  return Math.round(stockQty * avgCost);
+  return roundRp(stockQty * avgCost);
 }
 
 export interface PurchaseInput {
