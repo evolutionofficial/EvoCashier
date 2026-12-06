@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '../components/ui/Badge';
@@ -38,6 +38,8 @@ export function DetailBahanScreen({ navigation, route }: Props) {
     navigation.setOptions({ title: ingredient?.name ?? 'Detail bahan' });
   }, [navigation, ingredient?.name]);
 
+  const [toggling, setToggling] = useState(false);
+
   function confirmToggleActive() {
     if (!ingredient) return;
     const next = !ingredient.active;
@@ -52,11 +54,14 @@ export function DetailBahanScreen({ navigation, route }: Props) {
           text: next ? 'Aktifkan' : 'Nonaktifkan',
           style: next ? 'default' : 'destructive',
           onPress: async () => {
+            setToggling(true);
             try {
               await setIngredientActive(db, ingredient.id, next);
               reload();
             } catch (e) {
               showError(e);
+            } finally {
+              setToggling(false);
             }
           },
         },
@@ -111,6 +116,7 @@ export function DetailBahanScreen({ navigation, route }: Props) {
           <Button
             title={data.ingredient.active ? 'Nonaktifkan' : 'Aktifkan'}
             variant={data.ingredient.active ? 'danger' : 'primary'}
+            disabled={toggling}
             onPress={confirmToggleActive}
           />
         </View>

@@ -113,11 +113,14 @@ export function FormBahanScreen({ navigation, route }: Props) {
         text: 'Hapus',
         style: 'destructive',
         onPress: async () => {
+          setSaving(true);
           try {
             await removeUnit(db, unit.id);
             setExistingUnits((units) => units.filter((u) => u.id !== unit.id));
           } catch (e) {
             showError(e);
+          } finally {
+            setSaving(false);
           }
         },
       },
@@ -209,7 +212,7 @@ export function FormBahanScreen({ navigation, route }: Props) {
             <Text style={styles.unitText}>
               1 {unit.unitName} = {formatQty(unit.factorToBase)} {baseUnit}
             </Text>
-            <Pressable accessibilityRole="button" onPress={() => confirmRemoveExisting(unit)}>
+            <Pressable accessibilityRole="button" disabled={saving} onPress={() => confirmRemoveExisting(unit)}>
               <Text style={styles.remove}>Hapus</Text>
             </Pressable>
           </View>

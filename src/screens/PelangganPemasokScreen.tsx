@@ -5,7 +5,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
-import { Screen } from '../components/ui/Screen';
+import { ListScreen } from '../components/ui/ListScreen';
 import { TextField } from '../components/ui/TextField';
 import { useDb } from '../db/DbProvider';
 import type { Db } from '../db/types';
@@ -97,32 +97,39 @@ function SupplierTab() {
 
   async function toggleActive() {
     if (editing === 'new' || !editing) return;
+    setSaving(true);
     try {
       await setSupplierActive(db, editing.id, !editing.active);
       close();
       list.reload();
     } catch (e) {
       showError(e);
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <View style={styles.flex}>
-      <Screen>
-        <Button title="Tambah pemasok" onPress={openNew} />
-        <View style={styles.switchRow}>
-          <Text style={styles.label}>Tampilkan nonaktif</Text>
-          <Switch value={showInactive} onValueChange={setShowInactive} />
-        </View>
+      <ListScreen
+        data={list.data ?? []}
+        keyExtractor={(s) => String(s.id)}
+        header={
+          <>
+            <Button title="Tambah pemasok" onPress={openNew} />
+            <View style={styles.switchRow}>
+              <Text style={styles.label}>Tampilkan nonaktif</Text>
+              <Switch value={showInactive} onValueChange={setShowInactive} />
+            </View>
 
-        {list.error ? <Text style={styles.negative}>{list.error}</Text> : null}
-        {list.data && list.data.length === 0 ? (
+            {list.error ? <Text style={styles.negative}>{list.error}</Text> : null}
+          </>
+        }
+        empty={list.data && list.data.length === 0 ? (
           <EmptyState title="Belum ada pemasok" />
         ) : null}
-
-        {list.data?.map((s) => (
+        renderItem={(s) => (
           <Pressable
-            key={s.id}
             accessibilityRole="button"
             onPress={() => openEdit(s)}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -133,8 +140,8 @@ function SupplierTab() {
             </View>
             {s.active ? null : <Badge text="Nonaktif" />}
           </Pressable>
-        ))}
-      </Screen>
+        )}
+      />
 
       <Modal visible={editing !== null} animationType="slide" onRequestClose={close}>
         <View style={styles.modal}>
@@ -157,6 +164,7 @@ function SupplierTab() {
               title={editing.active ? 'Nonaktifkan' : 'Aktifkan'}
               variant={editing.active ? 'danger' : 'secondary'}
               onPress={toggleActive}
+              disabled={saving}
             />
           ) : null}
           <Button title="Tutup" variant="secondary" onPress={close} />
@@ -214,32 +222,39 @@ function CustomerTab() {
 
   async function toggleActive() {
     if (editing === 'new' || !editing) return;
+    setSaving(true);
     try {
       await setCustomerActive(db, editing.id, !editing.active);
       close();
       list.reload();
     } catch (e) {
       showError(e);
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <View style={styles.flex}>
-      <Screen>
-        <Button title="Tambah pelanggan" onPress={openNew} />
-        <View style={styles.switchRow}>
-          <Text style={styles.label}>Tampilkan nonaktif</Text>
-          <Switch value={showInactive} onValueChange={setShowInactive} />
-        </View>
+      <ListScreen
+        data={list.data ?? []}
+        keyExtractor={(c) => String(c.id)}
+        header={
+          <>
+            <Button title="Tambah pelanggan" onPress={openNew} />
+            <View style={styles.switchRow}>
+              <Text style={styles.label}>Tampilkan nonaktif</Text>
+              <Switch value={showInactive} onValueChange={setShowInactive} />
+            </View>
 
-        {list.error ? <Text style={styles.negative}>{list.error}</Text> : null}
-        {list.data && list.data.length === 0 ? (
+            {list.error ? <Text style={styles.negative}>{list.error}</Text> : null}
+          </>
+        }
+        empty={list.data && list.data.length === 0 ? (
           <EmptyState title="Belum ada pelanggan" message="Pelanggan dibutuhkan untuk kasbon." />
         ) : null}
-
-        {list.data?.map((c) => (
+        renderItem={(c) => (
           <Pressable
-            key={c.id}
             accessibilityRole="button"
             onPress={() => openEdit(c)}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -251,8 +266,8 @@ function CustomerTab() {
             {c.outstanding > 0 ? <Badge text={`Kasbon ${formatRupiah(c.outstanding)}`} tone="negative" /> : null}
             {c.active ? null : <Badge text="Nonaktif" />}
           </Pressable>
-        ))}
-      </Screen>
+        )}
+      />
 
       <Modal visible={editing !== null} animationType="slide" onRequestClose={close}>
         <View style={styles.modal}>
@@ -275,6 +290,7 @@ function CustomerTab() {
               title={editing.active ? 'Nonaktifkan' : 'Aktifkan'}
               variant={editing.active ? 'danger' : 'secondary'}
               onPress={toggleActive}
+              disabled={saving}
             />
           ) : null}
           <Button title="Tutup" variant="secondary" onPress={close} />

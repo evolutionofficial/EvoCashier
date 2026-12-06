@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
-import { Screen } from '../components/ui/Screen';
+import { ListScreen } from '../components/ui/ListScreen';
 import { TopBar } from '../components/ui/TopBar';
 import { useDb } from '../db/DbProvider';
 import { SaleStatusBadge } from '../features/kasir/SaleStatusBadge';
@@ -30,25 +30,27 @@ export function KasirRiwayatScreen({ navigation }: Props) {
         title="Riwayat hari ini"
         left={{ label: 'Kembali', onPress: () => navigation.goBack() }}
       />
-      <Screen>
-        {data ? (
-          <Card>
-            <Text style={styles.muted}>Transaksi aktif</Text>
-            <Text style={styles.big}>
-              {live.length} transaksi • {formatRupiah(liveTotal)}
-            </Text>
-          </Card>
-        ) : null}
+      <ListScreen
+        data={data ?? []}
+        keyExtractor={(s) => String(s.id)}
+        header={
+          <>
+            {data ? (
+              <Card>
+                <Text style={styles.muted}>Transaksi aktif</Text>
+                <Text style={styles.big}>
+                  {live.length} transaksi • {formatRupiah(liveTotal)}
+                </Text>
+              </Card>
+            ) : null}
 
-        {error ? <Text style={styles.negative}>{error}</Text> : null}
-        {loading && !data ? <Text style={styles.muted}>Memuat...</Text> : null}
-        {data && data.length === 0 ? (
-          <EmptyState title="Belum ada transaksi hari ini" />
-        ) : null}
-
-        {data?.map((s) => (
+            {error ? <Text style={styles.negative}>{error}</Text> : null}
+            {loading && !data ? <Text style={styles.muted}>Memuat...</Text> : null}
+          </>
+        }
+        empty={data && data.length === 0 ? <EmptyState title="Belum ada transaksi hari ini" /> : null}
+        renderItem={(s) => (
           <Pressable
-            key={s.id}
             accessibilityRole="button"
             onPress={() => navigation.navigate(ROUTES.KasirDetail, { saleId: s.id })}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -71,8 +73,8 @@ export function KasirRiwayatScreen({ navigation }: Props) {
               <SaleStatusBadge status={s.status} />
             </View>
           </Pressable>
-        ))}
-      </Screen>
+        )}
+      />
     </View>
   );
 }

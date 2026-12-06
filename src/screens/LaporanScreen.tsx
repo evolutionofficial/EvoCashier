@@ -10,7 +10,7 @@ import { Card } from '../components/ui/Card';
 import { Chip } from '../components/ui/Chip';
 import { DateField } from '../components/ui/DateField';
 import { EmptyState } from '../components/ui/EmptyState';
-import { Screen } from '../components/ui/Screen';
+import { ListScreen } from '../components/ui/ListScreen';
 import { useDb } from '../db/DbProvider';
 import type { Db } from '../db/types';
 import type { CashFlow } from '../domain/reports';
@@ -134,71 +134,102 @@ export function LaporanScreen() {
   }
 
   return (
-    <Screen>
-      <Card>
-        <Text style={styles.sectionTitle}>Periode</Text>
+    <ListScreen
+      data={tab === 'stok' && report.data ? report.data.inventory.rows : []}
+      keyExtractor={(r) => r.name}
+      header={
+        <>
+        <Card>
+          <Text style={styles.sectionTitle}>Periode</Text>
+          <View style={styles.chipRow}>
+            {PERIODS.map((p) => (
+              <Chip key={p.key} label={p.label} selected={period === p.key} onPress={() => setPeriod(p.key)} />
+            ))}
+          </View>
+          {period === 'custom' ? (
+            <View style={styles.dates}>
+              <DateField label="Dari" value={fromParts} onChange={setFromParts} />
+              <DateField label="Sampai" value={toParts} onChange={setToParts} />
+            </View>
+          ) : null}
+          <Text style={styles.hint}>
+            {range ? formatPeriod(range.from, range.to) : 'Rentang tanggal belum valid'}
+          </Text>
+        </Card>
+
         <View style={styles.chipRow}>
-          {PERIODS.map((p) => (
-            <Chip key={p.key} label={p.label} selected={period === p.key} onPress={() => setPeriod(p.key)} />
+          {TABS.map((t) => (
+            <Chip key={t.key} label={t.label} selected={tab === t.key} onPress={() => setTab(t.key)} />
           ))}
         </View>
-        {period === 'custom' ? (
-          <View style={styles.dates}>
-            <DateField label="Dari" value={fromParts} onChange={setFromParts} />
-            <DateField label="Sampai" value={toParts} onChange={setToParts} />
-          </View>
+
+        {range === null ? (
+          <Card>
+            <EmptyState title="Pilih rentang tanggal yang valid" />
+          </Card>
         ) : null}
-        <Text style={styles.hint}>
-          {range ? formatPeriod(range.from, range.to) : 'Rentang tanggal belum valid'}
-        </Text>
-      </Card>
 
-      <View style={styles.chipRow}>
-        {TABS.map((t) => (
-          <Chip key={t.key} label={t.label} selected={tab === t.key} onPress={() => setTab(t.key)} />
-        ))}
-      </View>
+        {report.error ? (
+          <Card>
+            <Text style={styles.negative}>{report.error}</Text>
+          </Card>
+        ) : null}
 
-      {range === null ? (
-        <Card>
-          <EmptyState title="Pilih rentang tanggal yang valid" />
-        </Card>
-      ) : null}
+        {report.data && tab !== 'stok' ? <TabContent tab={tab} data={report.data} /> : null}
+        {report.data && tab === 'stok' ? (
+          <Card>
+            <Text style={styles.sectionTitle}>Total nilai persediaan {formatRupiah(report.data.inventory.totalValue)}</Text>
+          </Card>
+        ) : null}
 
-      {report.error ? (
-        <Card>
-          <Text style={styles.negative}>{report.error}</Text>
-        </Card>
-      ) : null}
-
-      {report.data ? <TabContent tab={tab} data={report.data} /> : null}
-
-      <Card>
-        <Text style={styles.sectionTitle}>Ekspor</Text>
-        <Text style={styles.hint}>
-          {tab === 'stok' ? 'Ekspor nilai persediaan.' : 'Ekspor laba rugi untuk periode ini.'}
-        </Text>
-        <View style={styles.exportRow}>
-          <View style={styles.exportCell}>
-            <Button
-              title="Ekspor PDF"
-              variant="secondary"
-              disabled={range === null || exporting}
-              onPress={() => exportReport('pdf')}
-            />
+        </>
+      }
+      empty={
+        tab === 'stok' && report.data && report.data.inventory.rows.length === 0 ? (
+          <EmptyState title="Belum ada bahan" />
+        ) : null
+      }
+      renderItem={(r) => (
+        <View style={styles.invRow}>
+          <View style={styles.invLeft}>
+            <Text style={styles.invName}>{r.name}</Text>
+            <Text style={styles.hint}>
+              Sisa {formatQty(r.stockQty)} {r.baseUnit}
+            </Text>
           </View>
-          <View style={styles.exportCell}>
-            <Button
-              title="Ekspor Excel"
-              variant="secondary"
-              disabled={range === null || exporting}
-              onPress={() => exportReport('xlsx')}
-            />
-          </View>
+          <Text style={styles.invValue}>{formatRupiah(r.value)}</Text>
         </View>
-        {exporting ? <ActivityIndicator color={colors.primary} /> : null}
-      </Card>
-    </Screen>
+      )}
+      footer={
+        <>
+        <Card>
+          <Text style={styles.sectionTitle}>Ekspor</Text>
+          <Text style={styles.hint}>
+            {tab === 'stok' ? 'Ekspor nilai persediaan.' : 'Ekspor laba rugi untuk periode ini.'}
+          </Text>
+          <View style={styles.exportRow}>
+            <View style={styles.exportCell}>
+              <Button
+                title="Ekspor PDF"
+                variant="secondary"
+                disabled={range === null || exporting}
+                onPress={() => exportReport('pdf')}
+              />
+            </View>
+            <View style={styles.exportCell}>
+              <Button
+                title="Ekspor Excel"
+                variant="secondary"
+                disabled={range === null || exporting}
+                onPress={() => exportReport('xlsx')}
+              />
+            </View>
+          </View>
+          {exporting ? <ActivityIndicator color={colors.primary} /> : null}
+        </Card>
+        </>
+      }
+    />
   );
 }
 
@@ -211,7 +242,8 @@ function TabContent({ tab, data }: { tab: Tab; data: Report }) {
     case 'jual':
       return <SalesTab data={data} />;
     case 'stok':
-      return <InventoryTab inv={data.inventory} />;
+      // Inventory rows are rendered by LaporanScreen itself, as a virtualized list.
+      return null;
   }
 }
 
@@ -287,29 +319,6 @@ function SalesTab({ data }: { data: Report }) {
         />
       </Card>
     </>
-  );
-}
-
-function InventoryTab({ inv }: { inv: InventoryReport }) {
-  return (
-    <Card>
-      <Text style={styles.sectionTitle}>Total nilai persediaan {formatRupiah(inv.totalValue)}</Text>
-      {inv.rows.length === 0 ? (
-        <EmptyState title="Belum ada bahan" />
-      ) : (
-        inv.rows.map((r) => (
-          <View key={r.name} style={styles.invRow}>
-            <View style={styles.invLeft}>
-              <Text style={styles.invName}>{r.name}</Text>
-              <Text style={styles.hint}>
-                Sisa {formatQty(r.stockQty)} {r.baseUnit}
-              </Text>
-            </View>
-            <Text style={styles.invValue}>{formatRupiah(r.value)}</Text>
-          </View>
-        ))
-      )}
-    </Card>
   );
 }
 
@@ -400,8 +409,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
   invLeft: {

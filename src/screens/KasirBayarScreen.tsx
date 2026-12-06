@@ -1,6 +1,7 @@
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -58,6 +59,14 @@ export function KasirBayarScreen({ navigation }: Props) {
   const [rows, setRows] = useState<MixRow[]>([{ id: 1, method: 'cash', amount: null }]);
   const [nextRowId, setNextRowId] = useState(2);
   const [saving, setSaving] = useState(false);
+
+  // Hardware back is ignored while the sale is being saved, so it cannot cut the save short.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => saving);
+      return () => subscription.remove();
+    }, [saving]),
+  );
   const [dpAmount, setDpAmount] = useState<number | null>(null);
   const [dpMethod, setDpMethod] = useState<PaymentMethod>('cash');
   const [addingCustomer, setAddingCustomer] = useState(false);

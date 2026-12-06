@@ -5,7 +5,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { QtyInput } from '../components/ui/QtyInput';
-import { Screen } from '../components/ui/Screen';
+import { ListScreen } from '../components/ui/ListScreen';
 import { useDb } from '../db/DbProvider';
 import { useFocusLoad } from '../hooks/useFocusLoad';
 import type { RootStackParamList } from '../navigation/routes';
@@ -100,15 +100,22 @@ export function OpnameScreen({ navigation }: Props) {
   }
 
   return (
-    <Screen>
-      {ingredients.error ? <Text style={styles.negative}>{ingredients.error}</Text> : null}
-      {ingredients.loading && !ingredients.data ? <Text style={styles.muted}>Memuat...</Text> : null}
-      {ingredients.data && ingredients.data.length === 0 ? (
-        <Text style={styles.muted}>Belum ada bahan aktif untuk dihitung.</Text>
-      ) : null}
-
-      {ingredients.data?.map((row) => (
-        <Card key={row.id}>
+    <ListScreen
+      data={ingredients.data ?? []}
+      keyExtractor={(row) => String(row.id)}
+      header={
+        <>
+          {ingredients.error ? <Text style={styles.negative}>{ingredients.error}</Text> : null}
+          {ingredients.loading && !ingredients.data ? <Text style={styles.muted}>Memuat...</Text> : null}
+        </>
+      }
+      empty={
+        ingredients.data && ingredients.data.length === 0 ? (
+          <Text style={styles.muted}>Belum ada bahan aktif untuk dihitung.</Text>
+        ) : null
+      }
+      renderItem={(row) => (
+        <Card>
           <View style={styles.head}>
             <Text style={styles.name}>{row.name}</Text>
             <Text style={styles.muted}>
@@ -122,34 +129,37 @@ export function OpnameScreen({ navigation }: Props) {
             placeholder="Kosong = dilewati"
           />
         </Card>
-      ))}
-
-      {result ? (
-        <Card>
-          <Text style={styles.title}>Selisih</Text>
-          {result.rows.map((r) => (
-            <View key={r.ingredientId} style={styles.line}>
-              <Text style={styles.name}>{r.name}</Text>
-              <View style={styles.side}>
-                <Text style={[styles.value, toneStyle(r.diff)]}>
-                  {signedQty(r.diff)} {r.baseUnit}
+      )}
+      footer={
+        <>
+          {result ? (
+            <Card>
+              <Text style={styles.title}>Selisih</Text>
+              {result.rows.map((r) => (
+                <View key={r.ingredientId} style={styles.line}>
+                  <Text style={styles.name}>{r.name}</Text>
+                  <View style={styles.side}>
+                    <Text style={[styles.value, toneStyle(r.diff)]}>
+                      {signedQty(r.diff)} {r.baseUnit}
+                    </Text>
+                    <Text style={[styles.money, toneStyle(r.value)]}>{signedRupiah(r.value)}</Text>
+                  </View>
+                </View>
+              ))}
+              <View style={styles.total}>
+                <Text style={styles.title}>Total nilai selisih</Text>
+                <Text style={[styles.value, toneStyle(result.totalValue)]}>
+                  {signedRupiah(result.totalValue)}
                 </Text>
-                <Text style={[styles.money, toneStyle(r.value)]}>{signedRupiah(r.value)}</Text>
               </View>
-            </View>
-          ))}
-          <View style={styles.total}>
-            <Text style={styles.title}>Total nilai selisih</Text>
-            <Text style={[styles.value, toneStyle(result.totalValue)]}>
-              {signedRupiah(result.totalValue)}
-            </Text>
-          </View>
-        </Card>
-      ) : null}
+            </Card>
+          ) : null}
 
-      <Button title="Lihat selisih" variant="secondary" onPress={showDiff} />
-      <Button title="Simpan opname" onPress={confirmSave} disabled={saving} />
-    </Screen>
+          <Button title="Lihat selisih" variant="secondary" onPress={showDiff} />
+          <Button title="Simpan opname" onPress={confirmSave} disabled={saving} />
+        </>
+      }
+    />
   );
 }
 

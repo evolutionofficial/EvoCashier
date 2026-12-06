@@ -70,6 +70,8 @@ export function FormMenuScreen({ navigation, route }: Props) {
   const [draftIngredientId, setDraftIngredientId] = useState<number | null>(null);
   const [draftQty, setDraftQty] = useState('');
   const [saving, setSaving] = useState(false);
+  const [savingCategory, setSavingCategory] = useState(false);
+  const [toggling, setToggling] = useState(false);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: isEdit ? 'Ubah Menu' : 'Tambah Menu' });
@@ -183,6 +185,7 @@ export function FormMenuScreen({ navigation, route }: Props) {
   }
 
   async function addCategory() {
+    setSavingCategory(true);
     try {
       const newId = await createCategory(db, newCategoryName);
       setCategories(await listCategories(db));
@@ -191,6 +194,8 @@ export function FormMenuScreen({ navigation, route }: Props) {
       setNewCategoryName('');
     } catch (e) {
       showError(e);
+    } finally {
+      setSavingCategory(false);
     }
   }
 
@@ -238,11 +243,14 @@ export function FormMenuScreen({ navigation, route }: Props) {
           text: next ? 'Aktifkan' : 'Nonaktifkan',
           style: next ? 'default' : 'destructive',
           onPress: async () => {
+            setToggling(true);
             try {
               await setProductActive(db, productId, next);
               navigation.goBack();
             } catch (e) {
               showError(e);
+            } finally {
+              setToggling(false);
             }
           },
         },
@@ -305,7 +313,7 @@ export function FormMenuScreen({ navigation, route }: Props) {
               <Button
                 title="Simpan kategori"
                 onPress={addCategory}
-                disabled={newCategoryName.trim() === ''}
+                disabled={savingCategory || newCategoryName.trim() === ''}
               />
             </View>
           </View>
@@ -418,6 +426,7 @@ export function FormMenuScreen({ navigation, route }: Props) {
         <Button
           title={active ? 'Nonaktifkan menu' : 'Aktifkan menu'}
           variant={active ? 'danger' : 'secondary'}
+          disabled={toggling}
           onPress={confirmToggleActive}
         />
       ) : null}

@@ -7,7 +7,7 @@ import { Card } from '../components/ui/Card';
 import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
 import { MoneyInput } from '../components/ui/MoneyInput';
-import { Screen } from '../components/ui/Screen';
+import { ListScreen } from '../components/ui/ListScreen';
 import { TextField } from '../components/ui/TextField';
 import { useDb } from '../db/DbProvider';
 import type { Db } from '../db/types';
@@ -18,6 +18,8 @@ import {
   listPayables,
   listReceivables,
   recordPayment,
+  type PayableRow,
+  type ReceivableRow,
 } from '../repo/paymentRepo';
 import { colors, fontSize, radius, spacing } from '../theme';
 import { showError } from '../utils/alert';
@@ -33,6 +35,10 @@ interface PayTarget {
   party: string;
   outstanding: number;
 }
+
+type DebtRow =
+  | { key: string; kind: 'sale'; row: ReceivableRow }
+  | { key: string; kind: 'purchase'; row: PayableRow };
 
 const METHODS: PaymentMethod[] = ['cash', 'qris', 'transfer'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -51,83 +57,101 @@ export function HutangPiutangScreen() {
     payables.reload();
   };
 
+  const listRows: DebtRow[] =
+    tab === 'piutang'
+      ? (receivables.data ?? []).map((r) => ({ key: `s${r.saleId}`, kind: 'sale', row: r }))
+      : (payables.data ?? []).map((p) => ({ key: `p${p.purchaseId}`, kind: 'purchase', row: p }));
+
+  const emptyState =
+    tab === 'piutang'
+      ? receivables.data && receivables.data.length === 0
+        ? <EmptyState title="Tidak ada piutang" message="Semua kasbon sudah lunas." />
+        : null
+      : payables.data && payables.data.length === 0
+        ? <EmptyState title="Tidak ada hutang" message="Semua nota pembelian sudah lunas." />
+        : null;
+
+  function renderSale(r: ReceivableRow) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          setTarget({
+            kind: 'sale',
+            refId: r.saleId,
+            title: `${r.number} • ${formatDateID(r.soldAt)}`,
+            party: r.customerName ?? 'Tanpa pelanggan',
+            outstanding: r.outstanding,
+          })
+        }
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      >
+        <View style={styles.flex}>
+          <Text style={styles.body}>{r.customerName ?? 'Tanpa pelanggan'}</Text>
+          <Text style={styles.muted}>
+            {r.number} • {formatDateID(r.soldAt)} • total {formatRupiah(r.total)}
+          </Text>
+        </View>
+        <Badge text={`Sisa ${formatRupiah(r.outstanding)}`} tone="negative" />
+      </Pressable>
+    );
+  }
+
+  function renderPurchase(p: PayableRow) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          setTarget({
+            kind: 'purchase',
+            refId: p.purchaseId,
+            title: `Nota ${formatDateID(p.purchasedAt)}`,
+            party: p.supplierName ?? 'Tanpa pemasok',
+            outstanding: p.outstanding,
+          })
+        }
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      >
+        <View style={styles.flex}>
+          <Text style={styles.body}>{p.supplierName ?? 'Tanpa pemasok'}</Text>
+          <Text style={styles.muted}>
+            {formatDateID(p.purchasedAt)} • total {formatRupiah(p.total)}
+          </Text>
+        </View>
+        <Badge text={`Sisa ${formatRupiah(p.outstanding)}`} tone="negative" />
+      </Pressable>
+    );
+  }
+
   return (
     <View style={styles.root}>
-      <Screen>
-        <View style={styles.totalsRow}>
-          <Card style={styles.flex}>
-            <Text style={styles.label}>Piutang</Text>
-            <Text style={styles.big}>{formatRupiah(totals.data?.receivable ?? 0)}</Text>
-          </Card>
-          <Card style={styles.flex}>
-            <Text style={styles.label}>Hutang</Text>
-            <Text style={styles.big}>{formatRupiah(totals.data?.payable ?? 0)}</Text>
-          </Card>
-        </View>
+      <ListScreen
+        data={listRows}
+        keyExtractor={(item) => item.key}
+        header={
+          <>
+            <View style={styles.totalsRow}>
+              <Card style={styles.flex}>
+                <Text style={styles.label}>Piutang</Text>
+                <Text style={styles.big}>{formatRupiah(totals.data?.receivable ?? 0)}</Text>
+              </Card>
+              <Card style={styles.flex}>
+                <Text style={styles.label}>Hutang</Text>
+                <Text style={styles.big}>{formatRupiah(totals.data?.payable ?? 0)}</Text>
+              </Card>
+            </View>
 
-        <View style={styles.tabs}>
-          <Chip label="Piutang" selected={tab === 'piutang'} onPress={() => setTab('piutang')} />
-          <Chip label="Hutang" selected={tab === 'hutang'} onPress={() => setTab('hutang')} />
-        </View>
-
-        {tab === 'piutang' ? (
-          receivables.data && receivables.data.length === 0 ? (
-            <EmptyState title="Tidak ada piutang" message="Semua kasbon sudah lunas." />
-          ) : (
-            receivables.data?.map((r) => (
-              <Pressable
-                key={r.saleId}
-                accessibilityRole="button"
-                onPress={() =>
-                  setTarget({
-                    kind: 'sale',
-                    refId: r.saleId,
-                    title: `${r.number} • ${formatDateID(r.soldAt)}`,
-                    party: r.customerName ?? 'Tanpa pelanggan',
-                    outstanding: r.outstanding,
-                  })
-                }
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-              >
-                <View style={styles.flex}>
-                  <Text style={styles.body}>{r.customerName ?? 'Tanpa pelanggan'}</Text>
-                  <Text style={styles.muted}>
-                    {r.number} • {formatDateID(r.soldAt)} • total {formatRupiah(r.total)}
-                  </Text>
-                </View>
-                <Badge text={`Sisa ${formatRupiah(r.outstanding)}`} tone="negative" />
-              </Pressable>
-            ))
-          )
-        ) : payables.data && payables.data.length === 0 ? (
-          <EmptyState title="Tidak ada hutang" message="Semua nota pembelian sudah lunas." />
-        ) : (
-          payables.data?.map((p) => (
-            <Pressable
-              key={p.purchaseId}
-              accessibilityRole="button"
-              onPress={() =>
-                setTarget({
-                  kind: 'purchase',
-                  refId: p.purchaseId,
-                  title: `Nota ${formatDateID(p.purchasedAt)}`,
-                  party: p.supplierName ?? 'Tanpa pemasok',
-                  outstanding: p.outstanding,
-                })
-              }
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-            >
-              <View style={styles.flex}>
-                <Text style={styles.body}>{p.supplierName ?? 'Tanpa pemasok'}</Text>
-                <Text style={styles.muted}>
-                  {formatDateID(p.purchasedAt)} • total {formatRupiah(p.total)}
-                </Text>
-              </View>
-              <Badge text={`Sisa ${formatRupiah(p.outstanding)}`} tone="negative" />
-            </Pressable>
-          ))
-        )}
-      </Screen>
+            <View style={styles.tabs}>
+              <Chip label="Piutang" selected={tab === 'piutang'} onPress={() => setTab('piutang')} />
+              <Chip label="Hutang" selected={tab === 'hutang'} onPress={() => setTab('hutang')} />
+            </View>
+          </>
+        }
+        empty={emptyState}
+        renderItem={(item) =>
+          item.kind === 'sale' ? renderSale(item.row) : renderPurchase(item.row)
+        }
+      />
 
       <PaymentModal
         target={target}

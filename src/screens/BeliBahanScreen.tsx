@@ -85,6 +85,7 @@ export function BeliBahanScreen({ navigation }: Props) {
   const [showNewSupplier, setShowNewSupplier] = useState(false);
   const [newSupplierName, setNewSupplierName] = useState('');
   const [newSupplierPhone, setNewSupplierPhone] = useState('');
+  const [savingSupplier, setSavingSupplier] = useState(false);
 
   const [lines, setLines] = useState<LineItem[]>([]);
   const [nextLineKey, setNextLineKey] = useState(1);
@@ -162,6 +163,7 @@ export function BeliBahanScreen({ navigation }: Props) {
   }
 
   async function saveNewSupplier() {
+    setSavingSupplier(true);
     try {
       const id = await createSupplier(db, { name: newSupplierName, phone: newSupplierPhone });
       setSupplierKey(String(id));
@@ -171,6 +173,8 @@ export function BeliBahanScreen({ navigation }: Props) {
       catalog.reload();
     } catch (e) {
       showError(e);
+    } finally {
+      setSavingSupplier(false);
     }
   }
 
@@ -274,7 +278,7 @@ export function BeliBahanScreen({ navigation }: Props) {
                 <Button
                   title="Simpan pemasok"
                   onPress={saveNewSupplier}
-                  disabled={newSupplierName.trim() === ''}
+                  disabled={savingSupplier || newSupplierName.trim() === ''}
                 />
               </View>
               <View style={styles.flex}>

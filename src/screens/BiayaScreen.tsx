@@ -7,6 +7,7 @@ import { Card } from '../components/ui/Card';
 import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
 import { MoneyInput } from '../components/ui/MoneyInput';
+import { ListScreen } from '../components/ui/ListScreen';
 import { Screen } from '../components/ui/Screen';
 import { TextField } from '../components/ui/TextField';
 import { useDb } from '../db/DbProvider';
@@ -83,51 +84,56 @@ export function BiayaScreen() {
 
   return (
     <View style={styles.root}>
-      <Screen>
-        <View style={styles.monthRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Bulan sebelumnya" onPress={() => setMonth((m) => stepMonth(m, -1))} style={styles.navButton}>
-            <Text style={styles.navText}>‹</Text>
-          </Pressable>
-          <Text style={styles.monthLabel}>
-            {MONTHS_ID[month.month - 1]} {month.year}
-          </Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Bulan berikutnya" onPress={() => setMonth((m) => stepMonth(m, 1))} style={styles.navButton}>
-            <Text style={styles.navText}>›</Text>
-          </Pressable>
-        </View>
+      <ListScreen
+        data={data?.rows ?? []}
+        keyExtractor={(r) => String(r.id)}
+        header={
+          <>
+            <View style={styles.monthRow}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Bulan sebelumnya" onPress={() => setMonth((m) => stepMonth(m, -1))} style={styles.navButton}>
+                <Text style={styles.navText}>‹</Text>
+              </Pressable>
+              <Text style={styles.monthLabel}>
+                {MONTHS_ID[month.month - 1]} {month.year}
+              </Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Bulan berikutnya" onPress={() => setMonth((m) => stepMonth(m, 1))} style={styles.navButton}>
+                <Text style={styles.navText}>›</Text>
+              </Pressable>
+            </View>
 
-        <Card>
-          <Text style={styles.label}>Total biaya bulan ini</Text>
-          <Text style={styles.big}>{formatRupiah(data?.total ?? 0)}</Text>
-        </Card>
+            <Card>
+              <Text style={styles.label}>Total biaya bulan ini</Text>
+              <Text style={styles.big}>{formatRupiah(data?.total ?? 0)}</Text>
+            </Card>
 
-        {error ? <Text style={styles.negative}>{error}</Text> : null}
-        {loading && !data ? <Text style={styles.muted}>Memuat...</Text> : null}
+            {error ? <Text style={styles.negative}>{error}</Text> : null}
+            {loading && !data ? <Text style={styles.muted}>Memuat...</Text> : null}
 
-        {data && data.byCategory.length > 0 ? (
-          <Card>
-            <Text style={styles.heading}>Per kategori</Text>
-            {data.byCategory.map((c) => (
-              <View key={c.category} style={styles.catBlock}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.body}>{c.category}</Text>
-                  <Text style={styles.body}>{formatRupiah(c.amount)}</Text>
-                </View>
-                <View style={styles.barTrack}>
-                  <View style={[styles.barFill, { width: `${Math.round((c.amount / maxCategory) * 100)}%` }]} />
-                </View>
-              </View>
-            ))}
-          </Card>
-        ) : null}
-
-        {data && data.rows.length === 0 ? (
-          <EmptyState title="Belum ada biaya" message="Tekan Tambah biaya untuk mencatat." />
-        ) : null}
-
-        {data?.rows.map((r) => (
+            {data && data.byCategory.length > 0 ? (
+              <Card>
+                <Text style={styles.heading}>Per kategori</Text>
+                {data.byCategory.map((c) => (
+                  <View key={c.category} style={styles.catBlock}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.body}>{c.category}</Text>
+                      <Text style={styles.body}>{formatRupiah(c.amount)}</Text>
+                    </View>
+                    <View style={styles.barTrack}>
+                      <View style={[styles.barFill, { width: `${Math.round((c.amount / maxCategory) * 100)}%` }]} />
+                    </View>
+                  </View>
+                ))}
+              </Card>
+            ) : null}
+          </>
+        }
+        empty={
+          data && data.rows.length === 0 ? (
+            <EmptyState title="Belum ada biaya" message="Tekan Tambah biaya untuk mencatat." />
+          ) : null
+        }
+        renderItem={(r) => (
           <Pressable
-            key={r.id}
             accessibilityRole="button"
             onPress={() => setSheet({ mode: 'detail', row: r })}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -146,8 +152,8 @@ export function BiayaScreen() {
               ) : null}
             </View>
           </Pressable>
-        ))}
-      </Screen>
+        )}
+      />
 
       <Pressable
         accessibilityRole="button"
@@ -202,6 +208,7 @@ function ExpenseDetail({
 }) {
   const [payAmount, setPayAmount] = useState<number | null>(row.outstanding);
   const [paying, setPaying] = useState(false);
+  const [removing, setRemoving] = useState(false);
 
   const pay = async () => {
     if (payAmount === null) return;
@@ -223,11 +230,14 @@ function ExpenseDetail({
         text: 'Hapus',
         style: 'destructive',
         onPress: async () => {
+          setRemoving(true);
           try {
             await deleteExpense(db, row.id);
             onChanged();
           } catch (e) {
             showError(e);
+          } finally {
+            setRemoving(false);
           }
         },
       },
@@ -269,14 +279,19 @@ function ExpenseDetail({
           />
           <Button
             title={paying ? 'Menyimpan...' : 'Bayar sisa'}
-            disabled={paying || payAmount === null}
+            disabled={paying || removing || payAmount === null}
             onPress={pay}
           />
         </Card>
       ) : null}
 
       <Button title="Ubah" variant="secondary" onPress={onEdit} />
-      <Button title="Hapus" variant="danger" onPress={remove} />
+      <Button
+        title={removing ? 'Menghapus...' : 'Hapus'}
+        variant="danger"
+        disabled={paying || removing}
+        onPress={remove}
+      />
       <Button title="Tutup" variant="secondary" onPress={onClose} />
     </Screen>
   );
