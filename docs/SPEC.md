@@ -233,4 +233,11 @@ Aturan integritas: `ingredients.stock_qty` hanya berubah bersamaan dengan penamb
 
 ## Layar (ringkas)
 
-Tab: Kasir, Stok, Menu, Laporan, Lainnya. Detail lengkap ada di dokumen rancangan. Task card di `docs/tasks/`.
+Struktur navigasi: stack, tanpa tab bawah.
+
+- **Beranda (dashboard)** adalah layar akar: tombol besar Buka Kasir, ringkasan hari ini, grafik progres toko, peringatan stok menipis, dan grid pilihan fitur.
+- **Kasir** adalah halaman penuh sendiri (tanpa header dan tanpa navigasi lain) dengan alur: buka kasir, pilih menu, keranjang, bayar, struk, riwayat hari ini, tutup kasir. Tombol keluar mengembalikan ke Beranda.
+- Fitur lain dibuka dari grid Beranda: Stok, Menu dan Resep, Beli Bahan, Stok Opname, Bahan Rusak, Hutang dan Piutang, Biaya, Laporan, Pelanggan dan Pemasok, Pengaturan, Backup. Daftar pilihan dibuat dari satu konfigurasi `FEATURES`.
+- Grafik di Beranda: penjualan dan laba kotor 7 atau 30 hari (garis atau batang), perbandingan dengan periode sebelumnya (persen naik atau turun), menu terlaris, komposisi metode bayar. Dihitung dari `src/domain/stats.ts`, digambar dengan komponen sederhana berbasis `react-native-svg`.
+
+Task card di `docs/tasks/`.
