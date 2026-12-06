@@ -1,7 +1,9 @@
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -79,8 +81,11 @@ export function KasirScreen({ navigation }: Props) {
   const noFilter = trimmedSearch === '' && categoryId === null;
   const shiftOpen = data !== null && data.shift !== null;
 
-  const exit = () => {
-    if (cart.lines.length === 0) {
+  const hasCartItems = cart.lines.length > 0;
+  const clearCart = cart.clear;
+
+  const exit = useCallback(() => {
+    if (!hasCartItems) {
       navigation.popToTop();
       return;
     }
@@ -90,12 +95,26 @@ export function KasirScreen({ navigation }: Props) {
         text: 'Keluar',
         style: 'destructive',
         onPress: () => {
-          cart.clear();
+          clearCart();
           navigation.popToTop();
         },
       },
     ]);
-  };
+  }, [hasCartItems, clearCart, navigation]);
+
+  // Hardware back: with items in the cart, ask first, the same as the Keluar button.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (!hasCartItems) {
+          return false;
+        }
+        exit();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [hasCartItems, exit]),
+  );
 
   const rightActions = shiftOpen
     ? [
@@ -225,7 +244,7 @@ function OpenShiftView({
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.bodyContent}>
+    <ScrollView contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
       <Card>
         <Text style={styles.heading}>Buka kasir</Text>
         <Text style={styles.muted}>Hitung uang tunai di laci, lalu masukkan jumlahnya sebagai modal awal.</Text>

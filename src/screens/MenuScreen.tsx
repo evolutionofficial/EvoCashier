@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
-import { Screen } from '../components/ui/Screen';
+import { ListScreen } from '../components/ui/ListScreen';
 import { TextField } from '../components/ui/TextField';
 import { useDb } from '../db/DbProvider';
 import { useFocusLoad } from '../hooks/useFocusLoad';
@@ -41,42 +41,47 @@ export function MenuScreen({ navigation }: Props) {
 
   return (
     <View style={styles.root}>
-      <Screen>
-        <TextField
-          label="Cari menu"
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Ketik nama menu"
-        />
+      <ListScreen
+        data={data?.products ?? []}
+        keyExtractor={(p) => String(p.id)}
+        header={
+          <>
+            <TextField
+              label="Cari menu"
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Ketik nama menu"
+            />
 
-        {data ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            <Chip label="Semua" selected={categoryId === null} onPress={() => setCategoryId(null)} />
-            {data.categories.map((c) => (
-              <Chip
-                key={c.id}
-                label={c.name}
-                selected={categoryId === c.id}
-                onPress={() => setCategoryId(c.id)}
-              />
-            ))}
-          </ScrollView>
-        ) : null}
+            {data ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+                <Chip label="Semua" selected={categoryId === null} onPress={() => setCategoryId(null)} />
+                {data.categories.map((c) => (
+                  <Chip
+                    key={c.id}
+                    label={c.name}
+                    selected={categoryId === c.id}
+                    onPress={() => setCategoryId(c.id)}
+                  />
+                ))}
+              </ScrollView>
+            ) : null}
 
-        {error ? <Text style={styles.negative}>{error}</Text> : null}
-        {loading && !data ? <Text style={styles.muted}>Memuat...</Text> : null}
-
-        {data && data.products.length === 0 ? (
-          noFilter ? (
-            <EmptyState title="Belum ada menu" actionLabel="Tambah menu" onAction={openNew} />
-          ) : (
-            <EmptyState title="Tidak ada menu yang cocok" />
-          )
-        ) : null}
-
-        {data?.products.map((p) => (
+            {error ? <Text style={styles.negative}>{error}</Text> : null}
+            {loading && !data ? <Text style={styles.muted}>Memuat...</Text> : null}
+          </>
+        }
+        empty={
+          data && data.products.length === 0 ? (
+            noFilter ? (
+              <EmptyState title="Belum ada menu" actionLabel="Tambah menu" onAction={openNew} />
+            ) : (
+              <EmptyState title="Tidak ada menu yang cocok" />
+            )
+          ) : null
+        }
+        renderItem={(p) => (
           <Pressable
-            key={p.id}
             accessibilityRole="button"
             onPress={() => navigation.navigate(ROUTES.FormMenu, { id: p.id })}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -96,8 +101,8 @@ export function MenuScreen({ navigation }: Props) {
               </Text>
             </View>
           </Pressable>
-        ))}
-      </Screen>
+        )}
+      />
 
       <Pressable
         accessibilityRole="button"

@@ -1,5 +1,55 @@
 # EvoCashier
 
-Aplikasi kasir dan stok kuliner untuk Android (offline-first). Spesifikasi ada di `docs/SPEC.md`, task card di `docs/tasks/`.
+Aplikasi kasir dan stok untuk usaha kuliner take away di Android. Berjalan offline di satu HP: kasir, stok bahan bernilai rupiah, resep dengan HPP dan margin, hutang piutang, biaya, serta laporan laba rugi dan arus kas.
 
-Stack: Expo (React Native) + TypeScript, SQLite lokal.
+Spesifikasi lengkap ada di [docs/SPEC.md](docs/SPEC.md). Task card per tahap ada di `docs/tasks/`.
+
+## Fitur
+
+- **Beranda**: tombol Buka Kasir, ringkasan hari ini, grafik penjualan dan laba kotor 7 atau 30 hari, menu terlaris, metode bayar, dan pengingat backup.
+- **Kasir**: keranjang, diskon, biaya tambahan, pembayaran tunai, QRIS, atau transfer (termasuk DP), kasbon pelanggan, struk digital (teks, PDF, atau bagikan), pembatalan transaksi, riwayat hari ini, dan tutup kasir dengan selisih uang.
+- **Stok**: bahan dengan satuan beli, pembelian dan riwayat beli, stok opname, bahan rusak, dan nilai persediaan.
+- **Menu dan resep**: HPP per porsi, margin, dan saran harga jual berdasarkan target margin.
+- **Hutang dan piutang**: kasbon pelanggan dan hutang ke pemasok, dengan pencatatan pembayaran.
+- **Biaya**: biaya operasional per kategori, termasuk yang belum lunas.
+- **Laporan**: laba rugi, arus kas, penjualan, dan stok, dengan ekspor PDF atau Excel.
+- **Pelanggan dan pemasok**, **Pengaturan** (nama usaha, footer struk, target margin), dan **Backup** (ekspor dan pulihkan seluruh data dalam satu berkas JSON).
+
+## Menjalankan
+
+```bash
+npm install
+npx expo start
+```
+
+Skrip lain:
+
+```bash
+npm test             # tes unit dan repo (Jest)
+npm run typecheck    # tsc --noEmit
+npm run lint         # expo lint
+```
+
+## Struktur folder
+
+- `src/domain`: aturan hitung murni (HPP, stok, laba rugi, arus kas). Tanpa React atau database, dan wajib dites.
+- `src/repo`: akses data SQLite. Semua SQL ada di sini. Perubahan stok hanya lewat `stockLedger.ts`.
+- `src/db`: pembukaan database, migrasi, dan adaptor untuk tes.
+- `src/screens`: layar. Hanya memanggil repo.
+- `src/components`: komponen UI bersama dan grafik.
+- `src/export`: laporan PDF dan Excel. `src/receipt`: struk.
+- `src/backup`: backup dan restore berkas JSON.
+
+## Membuat APK
+
+Butuh akun Expo gratis. Perintah berikut membangun APK untuk dipasang langsung:
+
+```bash
+npx eas-cli build -p android --profile preview
+```
+
+Hasilnya berupa tautan unduh APK. Profil `production` membuat app bundle untuk Play Store.
+
+## Data dan backup
+
+Semua data tersimpan di HP ini saja. Tidak ada server atau login. Karena itu buat backup secara berkala lewat menu Backup, lalu simpan berkasnya ke Google Drive atau kirim ke WhatsApp sendiri. Aplikasi akan mengingatkan bila sudah 7 hari sejak backup terakhir.

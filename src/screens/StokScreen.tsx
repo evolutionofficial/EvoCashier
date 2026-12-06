@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
-import { Screen } from '../components/ui/Screen';
+import { ListScreen } from '../components/ui/ListScreen';
 import { TextField } from '../components/ui/TextField';
 import { useDb } from '../db/DbProvider';
 import { useFocusLoad } from '../hooks/useFocusLoad';
@@ -39,48 +39,53 @@ export function StokScreen({ navigation }: Props) {
 
   return (
     <View style={styles.root}>
-      <Screen>
-        {data ? (
-          <Card>
-            <Text style={styles.summaryLabel}>Total nilai persediaan</Text>
-            <Text style={styles.summaryValue}>{formatRupiah(data.summary.totalValue)}</Text>
-            <Text
-              style={[
-                styles.summaryLabel,
-                data.summary.lowCount > 0 ? styles.negative : null,
-              ]}
-            >
-              Bahan menipis: {data.summary.lowCount}
-            </Text>
-          </Card>
-        ) : null}
+      <ListScreen
+        data={data?.rows ?? []}
+        keyExtractor={(row) => String(row.id)}
+        header={
+          <>
+            {data ? (
+              <Card>
+                <Text style={styles.summaryLabel}>Total nilai persediaan</Text>
+                <Text style={styles.summaryValue}>{formatRupiah(data.summary.totalValue)}</Text>
+                <Text
+                  style={[
+                    styles.summaryLabel,
+                    data.summary.lowCount > 0 ? styles.negative : null,
+                  ]}
+                >
+                  Bahan menipis: {data.summary.lowCount}
+                </Text>
+              </Card>
+            ) : null}
 
-        <TextField
-          label="Cari bahan"
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Ketik nama bahan"
-        />
+            <TextField
+              label="Cari bahan"
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Ketik nama bahan"
+            />
 
-        <View style={styles.switchRow}>
-          <Text style={styles.switchLabel}>Tampilkan nonaktif</Text>
-          <Switch value={showInactive} onValueChange={setShowInactive} />
-        </View>
+            <View style={styles.switchRow}>
+              <Text style={styles.switchLabel}>Tampilkan nonaktif</Text>
+              <Switch value={showInactive} onValueChange={setShowInactive} />
+            </View>
 
-        {error ? <Text style={styles.negative}>{error}</Text> : null}
-        {loading && !data ? <Text style={styles.muted}>Memuat...</Text> : null}
-
-        {data && data.rows.length === 0 ? (
-          trimmedSearch === '' ? (
-            <EmptyState title="Belum ada bahan" actionLabel="Tambah bahan" onAction={openNew} />
-          ) : (
-            <EmptyState title="Tidak ada bahan yang cocok" />
-          )
-        ) : null}
-
-        {data?.rows.map((row) => (
+            {error ? <Text style={styles.negative}>{error}</Text> : null}
+            {loading && !data ? <Text style={styles.muted}>Memuat...</Text> : null}
+          </>
+        }
+        empty={
+          data && data.rows.length === 0 ? (
+            trimmedSearch === '' ? (
+              <EmptyState title="Belum ada bahan" actionLabel="Tambah bahan" onAction={openNew} />
+            ) : (
+              <EmptyState title="Tidak ada bahan yang cocok" />
+            )
+          ) : null
+        }
+        renderItem={(row) => (
           <Pressable
-            key={row.id}
             accessibilityRole="button"
             onPress={() => navigation.navigate(ROUTES.DetailBahan, { id: row.id })}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
@@ -99,8 +104,8 @@ export function StokScreen({ navigation }: Props) {
               {row.isLow ? <Badge text="Menipis" tone="negative" /> : null}
             </View>
           </Pressable>
-        ))}
-      </Screen>
+        )}
+      />
 
       <Pressable
         accessibilityRole="button"
