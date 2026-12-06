@@ -6,7 +6,9 @@ import { DetailBahanScreen } from '../screens/DetailBahanScreen';
 import { FormBahanScreen } from '../screens/FormBahanScreen';
 import { FormMenuScreen } from '../screens/FormMenuScreen';
 import { HomeScreen } from '../screens/HomeScreen';
+import { BahanRusakScreen } from '../screens/BahanRusakScreen';
 import { MenuScreen } from '../screens/MenuScreen';
+import { OpnameScreen } from '../screens/OpnameScreen';
 import { PelangganPemasokScreen } from '../screens/PelangganPemasokScreen';
 import { PengaturanScreen } from '../screens/PengaturanScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
@@ -29,6 +31,8 @@ const BUILT_FEATURE_ROUTES: ReadonlySet<string> = new Set<string>([
   ROUTES.Stok,
   ROUTES.Menu,
   ROUTES.BeliBahan,
+  ROUTES.Opname,
+  ROUTES.BahanRusak,
   ROUTES.PelangganPemasok,
   ROUTES.Pengaturan,
 ]);
@@ -58,6 +62,12 @@ export function RootNavigator() {
       <Stack.Screen name={ROUTES.Stok} component={StokScreen} options={{ title: 'Stok' }} />
       <Stack.Screen name={ROUTES.FormBahan} component={FormBahanScreen} options={{ title: 'Bahan' }} />
       <Stack.Screen name={ROUTES.Menu} component={MenuScreen} options={{ title: 'Menu dan Resep' }} />
+      <Stack.Screen name={ROUTES.Opname} component={OpnameScreen} options={{ title: 'Stok Opname' }} />
+      <Stack.Screen
+        name={ROUTES.BahanRusak}
+        component={BahanRusakScreen}
+        options={{ title: 'Bahan Rusak' }}
+      />
       <Stack.Screen name={ROUTES.FormMenu} component={FormMenuScreen} options={{ title: 'Menu' }} />
       <Stack.Screen
         name={ROUTES.Pengaturan}
