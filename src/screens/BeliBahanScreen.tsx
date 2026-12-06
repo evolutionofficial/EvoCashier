@@ -5,6 +5,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Chip } from '../components/ui/Chip';
+import { DateField } from '../components/ui/DateField';
 import { MoneyInput } from '../components/ui/MoneyInput';
 import { PickerField } from '../components/ui/PickerField';
 import { QtyInput } from '../components/ui/QtyInput';
@@ -24,8 +25,9 @@ import { UserError } from '../repo/errors';
 import { createPurchase, type PurchasePaymentInput } from '../repo/purchaseRepo';
 import { createSupplier, listSuppliers } from '../repo/supplierRepo';
 import { colors, fontSize, spacing } from '../theme';
+import { isoFromParts, partsFromIso } from '../utils/dates';
 import { showError } from '../utils/alert';
-import { formatDateID, formatRupiah, nowIso } from '../utils/format';
+import { formatRupiah, nowIso } from '../utils/format';
 import { METHOD_LABEL } from '../utils/labels';
 import { formatQty, formatUnitCost, parseQty } from '../utils/numbers';
 
@@ -67,30 +69,6 @@ function factorFor(ingredient: IngredientDetail, unitName: string): number | nul
   return ingredient.units.find((u) => u.unitName === unitName)?.factorToBase ?? null;
 }
 
-/** Builds "YYYY-MM-DDTHH:mm:ss" from the typed day, month and year, keeping the current time. */
-function buildPurchasedAt(day: string, month: string, year: string): string {
-  const d = Number(day);
-  const m = Number(month);
-  const y = Number(year);
-  const valid =
-    Number.isInteger(d) &&
-    Number.isInteger(m) &&
-    Number.isInteger(y) &&
-    year.length === 4 &&
-    m >= 1 &&
-    m <= 12 &&
-    d >= 1 &&
-    d <= 31;
-  if (valid) {
-    const check = new Date(Date.UTC(y, m - 1, d));
-    if (check.getUTCDate() === d && check.getUTCMonth() === m - 1) {
-      const pad = (n: number) => String(n).padStart(2, '0');
-      return `${y}-${pad(m)}-${pad(d)}${nowIso().slice(10)}`;
-    }
-  }
-  throw new UserError('Tanggal tidak valid');
-}
-
 export function BeliBahanScreen({ navigation }: Props) {
   const db = useDb();
 
@@ -102,10 +80,7 @@ export function BeliBahanScreen({ navigation }: Props) {
     [db],
   );
 
-  const [dateParts, setDateParts] = useState(() => {
-    const [y, m, d] = nowIso().slice(0, 10).split('-');
-    return { day: String(Number(d)), month: String(Number(m)), year: y };
-  });
+  const [dateParts, setDateParts] = useState(() => partsFromIso(nowIso()));
   const [supplierKey, setSupplierKey] = useState<string | null>(null);
   const [showNewSupplier, setShowNewSupplier] = useState(false);
   const [newSupplierName, setNewSupplierName] = useState('');
@@ -136,13 +111,6 @@ export function BeliBahanScreen({ navigation }: Props) {
   }, [navigation]);
 
   const total = lines.reduce((sum, l) => sum + l.totalPrice, 0);
-
-  let datePreview = 'Tanggal belum valid';
-  try {
-    datePreview = formatDateID(buildPurchasedAt(dateParts.day, dateParts.month, dateParts.year));
-  } catch {
-    // Keep the placeholder text; save shows the real message.
-  }
 
   // Live preview for the draft line.
   const draftQty = parseQty(draft.qty);
@@ -209,7 +177,10 @@ export function BeliBahanScreen({ navigation }: Props) {
   async function save() {
     setSaving(true);
     try {
-      const purchasedAt = buildPurchasedAt(dateParts.day, dateParts.month, dateParts.year);
+      const isoDate = isoFromParts(dateParts);
+      if (isoDate === null) throw new UserError('Tanggal tidak valid');
+      // Keeps the current time of day, as the purchase date only chooses the day.
+      const purchasedAt = `${isoDate}${nowIso().slice(10)}`;
 
       let payment: PurchasePaymentInput | undefined;
       if (payMode === 'paid' && total > 0) {
@@ -269,30 +240,7 @@ export function BeliBahanScreen({ navigation }: Props) {
     <Screen>
       <Card>
         <Text style={styles.sectionTitle}>Tanggal</Text>
-        <View style={styles.dateRow}>
-          <View style={styles.dateCell}>
-            <QtyInput
-              label="Tanggal"
-              value={dateParts.day}
-              onChangeText={(v) => setDateParts((p) => ({ ...p, day: v }))}
-            />
-          </View>
-          <View style={styles.dateCell}>
-            <QtyInput
-              label="Bulan"
-              value={dateParts.month}
-              onChangeText={(v) => setDateParts((p) => ({ ...p, month: v }))}
-            />
-          </View>
-          <View style={styles.dateCellWide}>
-            <QtyInput
-              label="Tahun"
-              value={dateParts.year}
-              onChangeText={(v) => setDateParts((p) => ({ ...p, year: v }))}
-            />
-          </View>
-        </View>
-        <Text style={styles.hint}>{datePreview}</Text>
+        <DateField value={dateParts} onChange={setDateParts} />
       </Card>
 
       <Card>
@@ -521,16 +469,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.caption,
     fontWeight: '600',
     color: colors.negative,
-  },
-  dateRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  dateCell: {
-    flex: 1,
-  },
-  dateCellWide: {
-    flex: 1.5,
   },
   inlineForm: {
     gap: spacing.md,
