@@ -14,3 +14,16 @@ web-build/
 .env.*
 android/
 ios/
+
+# from Expo template
+expo-env.d.ts
+.kotlin/
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.pem
+.env*.local
+*.tsbuildinfo
+/ios
+/android
