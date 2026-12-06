@@ -179,3 +179,45 @@ describe('shift totals and closing', () => {
     await expectStockInvariant();
   });
 });
+
+describe('voidSale and closed shifts', () => {
+  it('refuses to void a sale whose shift is already closed, leaving stock untouched', async () => {
+    const shiftId = await openShift(db, { openingCash: 50000, at: OPEN_AT });
+    const sale = await createSale(db, {
+      soldAt: SOLD_AT,
+      shiftId,
+      items: [{ productId: roti, qty: 3 }],
+      payments: [{ method: 'cash', amount: 15000 }],
+    });
+    await closeShift(db, { shiftId, countedCash: 65000, at: CLOSE_AT });
+    const stockBefore = await stockOf(tepung);
+
+    await expect(
+      voidSale(db, { saleId: sale.saleId, at: CLOSE_AT, reason: 'Salah input' }),
+    ).rejects.toBeInstanceOf(UserError);
+
+    expect(await stockOf(tepung)).toBe(stockBefore);
+    const row = await db.getFirstAsync<{ status: string }>('SELECT status FROM sales WHERE id = ?', [
+      sale.saleId,
+    ]);
+    expect(row?.status).toBe('paid');
+    await expectStockInvariant();
+  });
+
+  it('restores stock only once when void is called twice at the same time', async () => {
+    const shiftId = await openShift(db, { openingCash: 0, at: OPEN_AT });
+    const sale = await createSale(db, {
+      soldAt: SOLD_AT,
+      shiftId,
+      items: [{ productId: roti, qty: 3 }],
+      payments: [{ method: 'cash', amount: 15000 }],
+    });
+    const results = await Promise.allSettled([
+      voidSale(db, { saleId: sale.saleId, at: SOLD_AT }),
+      voidSale(db, { saleId: sale.saleId, at: SOLD_AT }),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await stockOf(tepung)).toBe(1000);
+    await expectStockInvariant();
+  });
+});

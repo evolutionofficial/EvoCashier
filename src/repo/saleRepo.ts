@@ -443,36 +443,48 @@ export async function voidSale(
   db: Db,
   input: { saleId: number; at: string; reason?: string },
 ): Promise<void> {
-  const head = await db.getFirstAsync<{ status: SaleStatus; note: string | null }>(
-    'SELECT status, note FROM sales WHERE id = ?',
-    [input.saleId],
-  );
-  if (!head) {
-    throw new UserError('Transaksi tidak ditemukan');
-  }
-  if (head.status === 'void') {
-    throw new UserError('Transaksi sudah dibatalkan');
-  }
-
-  const rows = await db.getAllAsync<{ ingredient_id: number; qty_base: number; unit_cost: number }>(
-    `SELECT ingredient_id, qty_base, unit_cost FROM stock_movements
-      WHERE type = 'sale' AND ref_id = ? ORDER BY id`,
-    [input.saleId],
-  );
-  const originals: StockMovement[] = rows.map((r) => ({
-    ingredientId: r.ingredient_id,
-    type: 'sale',
-    qtyBase: r.qty_base,
-    unitCost: r.unit_cost,
-    refId: input.saleId,
-  }));
-
   const reason = input.reason?.trim() ?? '';
-  const note = [head.note ?? '', reason === '' ? '' : `Batal: ${reason}`]
-    .filter((part) => part !== '')
-    .join(' | ');
 
+  // All checks run inside the transaction so a double tap cannot restore stock twice.
   await db.withTransactionAsync(async () => {
+    const head = await db.getFirstAsync<{
+      status: SaleStatus;
+      note: string | null;
+      shift_closed_at: string | null;
+      shift_id: number | null;
+    }>(
+      `SELECT s.status, s.note, s.shift_id, sh.closed_at AS shift_closed_at
+         FROM sales s LEFT JOIN shifts sh ON sh.id = s.shift_id
+        WHERE s.id = ?`,
+      [input.saleId],
+    );
+    if (!head) {
+      throw new UserError('Transaksi tidak ditemukan');
+    }
+    if (head.status === 'void') {
+      throw new UserError('Transaksi sudah dibatalkan');
+    }
+    if (head.shift_id !== null && head.shift_closed_at !== null) {
+      throw new UserError('Kasir transaksi ini sudah ditutup, transaksi tidak bisa dibatalkan');
+    }
+
+    const rows = await db.getAllAsync<{ ingredient_id: number; qty_base: number; unit_cost: number }>(
+      `SELECT ingredient_id, qty_base, unit_cost FROM stock_movements
+        WHERE type = 'sale' AND ref_id = ? ORDER BY id`,
+      [input.saleId],
+    );
+    const originals: StockMovement[] = rows.map((r) => ({
+      ingredientId: r.ingredient_id,
+      type: 'sale',
+      qtyBase: r.qty_base,
+      unitCost: r.unit_cost,
+      refId: input.saleId,
+    }));
+
+    const note = [head.note ?? '', reason === '' ? '' : `Batal: ${reason}`]
+      .filter((part) => part !== '')
+      .join(' | ');
+
     for (const movement of voidMovements(originals, input.saleId)) {
       await applyMovement(db, movement, input.at);
     }
