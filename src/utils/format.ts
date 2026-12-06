@@ -35,6 +35,15 @@ export function formatDateID(iso: string): string {
   return `${day} ${MONTHS_ID[month - 1]} ${year}`;
 }
 
+/** Date and time of an ISO local string, e.g. "2026-12-06T22:05:09" -> "6 Des 2026 22:05". */
+export function formatDateTimeID(iso: string): string {
+  const match = /^\d{4}-\d{2}-\d{2}T(\d{2}):(\d{2})/.exec(iso);
+  if (!match) {
+    throw new Error(`formatDateTimeID: invalid timestamp "${iso}"`);
+  }
+  return `${formatDateID(iso)} ${match[1]}:${match[2]}`;
+}
+
 /** Current device-local time as "YYYY-MM-DDTHH:mm:ss" (no timezone suffix). */
 export function nowIso(): string {
   const d = new Date();
