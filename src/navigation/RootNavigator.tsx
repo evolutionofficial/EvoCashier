@@ -15,6 +15,7 @@ import { KasirStrukScreen } from '../screens/KasirStrukScreen';
 import { KasirRiwayatScreen } from '../screens/KasirRiwayatScreen';
 import { KasirDetailScreen } from '../screens/KasirDetailScreen';
 import { KasirTutupScreen } from '../screens/KasirTutupScreen';
+import { BackupScreen } from '../screens/BackupScreen';
 import { BahanRusakScreen } from '../screens/BahanRusakScreen';
 import { BiayaScreen } from '../screens/BiayaScreen';
 import { MenuScreen } from '../screens/MenuScreen';
@@ -48,6 +49,7 @@ const BUILT_FEATURE_ROUTES: ReadonlySet<string> = new Set<string>([
   ROUTES.HutangPiutang,
   ROUTES.Biaya,
   ROUTES.Laporan,
+  ROUTES.Backup,
 ]);
 
 // Created once at module load so the component identity stays stable.
@@ -130,6 +132,7 @@ export function RootNavigator() {
         component={RiwayatBeliScreen}
         options={{ title: 'Riwayat Beli' }}
       />
+      <Stack.Screen name={ROUTES.Backup} component={BackupScreen} options={{ title: 'Backup' }} />
       <Stack.Screen name={ROUTES.Biaya} component={BiayaScreen} options={{ title: 'Biaya' }} />
       <Stack.Screen name={ROUTES.Laporan} component={LaporanScreen} options={{ title: 'Laporan' }} />
       <Stack.Screen

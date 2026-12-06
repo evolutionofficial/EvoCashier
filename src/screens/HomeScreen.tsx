@@ -10,6 +10,7 @@ import { Card } from '../components/ui/Card';
 import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
 import { FeatureTile } from '../components/FeatureTile';
+import { backupReminder, getLastBackupAt, hasAnyData } from '../backup/backupRepo';
 import { useDb } from '../db/DbProvider';
 import { useFocusLoad } from '../hooks/useFocusLoad';
 import { FEATURES } from '../navigation/features';
@@ -34,6 +35,11 @@ export function HomeScreen({ navigation }: Props) {
     [db, days],
   );
   const business = useFocusLoad(() => getSetting(db, 'business_name'), [db]);
+  const reminder = useFocusLoad(async () => {
+    const lastBackupAt = await getLastBackupAt(db);
+    const hasData = await hasAnyData(db);
+    return backupReminder({ lastBackupAt, now: nowIso(), hasData });
+  }, [db]);
 
   const d = dash.data;
 
@@ -51,6 +57,21 @@ export function HomeScreen({ navigation }: Props) {
       >
         <Text style={styles.cashierButtonText}>Buka Kasir</Text>
       </Pressable>
+
+      {reminder.data?.show ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => navigation.navigate(ROUTES.Backup)}
+          style={({ pressed }) => [styles.reminder, pressed && styles.pressed]}
+        >
+          <Text style={styles.reminderText}>
+            {reminder.data.daysSince === null
+              ? 'Belum pernah backup'
+              : `Belum backup ${reminder.data.daysSince} hari`}
+          </Text>
+          <Text style={styles.reminderLink}>Backup sekarang</Text>
+        </Pressable>
+      ) : null}
 
       {d ? (
         <Card>
@@ -217,6 +238,27 @@ const styles = StyleSheet.create({
     color: colors.primaryText,
     fontSize: fontSize.heading,
     fontWeight: '700',
+  },
+  reminder: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.negative,
+    backgroundColor: colors.surface,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  reminderText: {
+    fontSize: fontSize.body,
+    fontWeight: '600',
+    color: colors.negative,
+  },
+  reminderLink: {
+    fontSize: fontSize.body,
+    fontWeight: '600',
+    color: colors.primary,
   },
   sectionTitle: {
     fontSize: fontSize.title,

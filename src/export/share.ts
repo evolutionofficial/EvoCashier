@@ -29,6 +29,6 @@ export async function shareReportXlsx(doc: ReportDocument): Promise<void> {
   await assertSharingAvailable();
   const file = new File(Paths.cache, exportFileName(doc, 'xlsx'));
   file.create({ overwrite: true });
-  file.write(buildReportWorkbookBase64(doc), { encoding: 'base64' });
+  await file.write(buildReportWorkbookBase64(doc), { encoding: 'base64' });
   await Sharing.shareAsync(file.uri, { mimeType: XLSX_MIME, dialogTitle: doc.title });
 }
