@@ -1,8 +1,11 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ComponentType } from 'react';
 
+import { DetailBahanScreen } from '../screens/DetailBahanScreen';
+import { FormBahanScreen } from '../screens/FormBahanScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
+import { StokScreen } from '../screens/StokScreen';
 import { FEATURES } from './features';
 import { ROUTES, type RootStackParamList } from './routes';
 
@@ -15,8 +18,11 @@ function placeholderFor(title: string): ComponentType {
   };
 }
 
+// Feature routes that already have a real screen. Everything else in FEATURES stays a placeholder.
+const BUILT_FEATURE_ROUTES: ReadonlySet<string> = new Set<string>([ROUTES.Stok]);
+
 // Created once at module load so the component identity stays stable.
-const featureScreens = FEATURES.map((f) => ({
+const placeholderScreens = FEATURES.filter((f) => !BUILT_FEATURE_ROUTES.has(f.route)).map((f) => ({
   name: f.route,
   label: f.label,
   component: placeholderFor(f.label),
@@ -37,7 +43,14 @@ export function RootNavigator() {
         component={KasirPlaceholder}
         options={{ headerShown: false }}
       />
-      {featureScreens.map((s) => (
+      <Stack.Screen name={ROUTES.Stok} component={StokScreen} options={{ title: 'Stok' }} />
+      <Stack.Screen name={ROUTES.FormBahan} component={FormBahanScreen} options={{ title: 'Bahan' }} />
+      <Stack.Screen
+        name={ROUTES.DetailBahan}
+        component={DetailBahanScreen}
+        options={{ title: 'Detail bahan' }}
+      />
+      {placeholderScreens.map((s) => (
         <Stack.Screen
           key={s.name}
           name={s.name}

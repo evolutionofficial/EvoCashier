@@ -15,8 +15,35 @@ export const ROUTES = {
   PelangganPemasok: 'PelangganPemasok',
   Pengaturan: 'Pengaturan',
   Backup: 'Backup',
+  DetailBahan: 'DetailBahan',
+  FormBahan: 'FormBahan',
+  RiwayatBeli: 'RiwayatBeli',
+  FormMenu: 'FormMenu',
 } as const;
 
 export type RouteName = (typeof ROUTES)[keyof typeof ROUTES];
 
-export type RootStackParamList = Record<RouteName, undefined>;
+export type RootStackParamList = {
+  Beranda: undefined;
+  Kasir: undefined;
+  Stok: undefined;
+  Menu: undefined;
+  BeliBahan: undefined;
+  Opname: undefined;
+  BahanRusak: undefined;
+  HutangPiutang: undefined;
+  Biaya: undefined;
+  Laporan: undefined;
+  PelangganPemasok: undefined;
+  Pengaturan: undefined;
+  Backup: undefined;
+  DetailBahan: { id: number };
+  FormBahan: { id?: number };
+  RiwayatBeli: undefined;
+  FormMenu: { id?: number };
+};
+
+/** Routes that can be opened without parameters (used for the Beranda feature grid). */
+export type ParamlessRouteName = {
+  [K in keyof RootStackParamList]: undefined extends RootStackParamList[K] ? K : never;
+}[keyof RootStackParamList];

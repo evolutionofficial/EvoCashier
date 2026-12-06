@@ -4,8 +4,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ChartPlaceholder } from '../components/ChartPlaceholder';
 import { FeatureTile } from '../components/FeatureTile';
+import { useDb } from '../db/DbProvider';
+import { useFocusLoad } from '../hooks/useFocusLoad';
 import { FEATURES } from '../navigation/features';
 import { ROUTES, type RootStackParamList } from '../navigation/routes';
+import { inventorySummary } from '../repo/ingredientRepo';
 import { colors, fontSize, radius, spacing } from '../theme';
 import { formatDateID, formatRupiah, nowIso } from '../utils/format';
 
@@ -15,8 +18,10 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Beranda'>;
 const BUSINESS_NAME = 'Usaha Saya';
 
 export function HomeScreen({ navigation }: Props) {
+  const db = useDb();
   // Computed once per mount; "today" is the device-local date.
   const today = useMemo(() => formatDateID(nowIso()), []);
+  const stock = useFocusLoad(() => inventorySummary(db), [db]);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -32,6 +37,25 @@ export function HomeScreen({ navigation }: Props) {
       >
         <Text style={styles.cashierButtonText}>Buka Kasir</Text>
       </Pressable>
+
+      {stock.data ? (
+        <View style={styles.stockCard}>
+          {stock.data.lowCount > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => navigation.navigate(ROUTES.Stok)}
+              style={({ pressed }) => [pressed && styles.pressed]}
+            >
+              <Text style={styles.lowStockText}>
+                Stok menipis: {stock.data.lowCount} bahan
+              </Text>
+            </Pressable>
+          ) : null}
+          <Text style={styles.stockText}>
+            Nilai persediaan: {formatRupiah(stock.data.totalValue)}
+          </Text>
+        </View>
+      ) : null}
 
       <View style={styles.summaryCard}>
         <Text style={styles.sectionTitle}>Hari ini</Text>
@@ -100,6 +124,23 @@ const styles = StyleSheet.create({
     color: colors.primaryText,
     fontSize: fontSize.heading,
     fontWeight: '700',
+  },
+  stockCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  lowStockText: {
+    fontSize: fontSize.body,
+    fontWeight: '600',
+    color: colors.negative,
+  },
+  stockText: {
+    fontSize: fontSize.body,
+    color: colors.text,
   },
   summaryCard: {
     backgroundColor: colors.surface,
