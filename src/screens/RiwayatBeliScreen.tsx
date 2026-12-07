@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -14,6 +14,7 @@ import { showError } from '../utils/alert';
 import { formatDateID, formatRupiah } from '../utils/format';
 import { METHOD_LABEL } from '../utils/labels';
 import { formatQty } from '../utils/numbers';
+import { AppModal } from '../components/ui/AppModal';
 
 export function RiwayatBeliScreen() {
   const db = useDb();
@@ -57,7 +58,7 @@ export function RiwayatBeliScreen() {
         </Pressable>
       ))}
 
-      <Modal visible={detail !== null} animationType="slide" onRequestClose={() => setDetail(null)}>
+      <AppModal visible={detail !== null} onRequestClose={() => setDetail(null)}>
         {detail ? (
           <ScrollView style={styles.modal} contentContainerStyle={styles.modalContent}>
             <Text style={styles.title}>{formatDateID(detail.purchasedAt)}</Text>
@@ -95,7 +96,7 @@ export function RiwayatBeliScreen() {
             <Button title="Tutup" variant="secondary" onPress={() => setDetail(null)} />
           </ScrollView>
         ) : null}
-      </Modal>
+      </AppModal>
     </Screen>
   );
 }

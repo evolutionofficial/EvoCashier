@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -25,6 +25,7 @@ import { colors, fontSize, radius, spacing } from '../theme';
 import { showError } from '../utils/alert';
 import { METHOD_LABEL } from '../utils/labels';
 import { formatDateID, formatRupiah, nowIso } from '../utils/format';
+import { AppModal } from '../components/ui/AppModal';
 
 type Tab = 'piutang' | 'hutang';
 
@@ -177,11 +178,11 @@ function PaymentModal({
   const db = useDb();
   // Remounted per target so the form starts from the selected balance.
   return (
-    <Modal visible={target !== null} animationType="slide" onRequestClose={onClose}>
+    <AppModal visible={target !== null} onRequestClose={onClose}>
       {target ? (
         <PaymentForm key={`${target.kind}-${target.refId}`} db={db} target={target} onClose={onClose} onSaved={onSaved} />
       ) : null}
-    </Modal>
+    </AppModal>
   );
 }
 

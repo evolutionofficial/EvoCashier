@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -27,6 +27,7 @@ import {
 import { colors, fontSize, radius, spacing } from '../theme';
 import { showError } from '../utils/alert';
 import { formatDateID, formatRupiah, nowIso } from '../utils/format';
+import { AppModal } from '../components/ui/AppModal';
 
 const MONTHS_ID = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -163,7 +164,7 @@ export function BiayaScreen() {
         <Text style={styles.fabText}>+ Tambah biaya</Text>
       </Pressable>
 
-      <Modal visible={sheet !== null} animationType="slide" onRequestClose={() => setSheet(null)}>
+      <AppModal visible={sheet !== null} onRequestClose={() => setSheet(null)}>
         {sheet?.mode === 'detail' ? (
           <ExpenseDetail
             row={sheet.row}
@@ -188,7 +189,7 @@ export function BiayaScreen() {
             onClose={() => setSheet(null)}
           />
         ) : null}
-      </Modal>
+      </AppModal>
     </View>
   );
 }
