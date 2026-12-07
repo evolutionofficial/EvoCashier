@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BarChart } from '../components/charts/BarChart';
 import { HorizontalBars } from '../components/charts/HorizontalBars';
@@ -17,10 +17,12 @@ import { useFocusLoad } from '../hooks/useFocusLoad';
 import { FEATURES } from '../navigation/features';
 import { ROUTES, type RootStackParamList } from '../navigation/routes';
 import { dashboardData, type DashboardData } from '../repo/reportRepo';
+import { UserError } from '../repo/errors';
 import { getSetting } from '../repo/settingsRepo';
 import { chartColors, colors, fontSize, radius, spacing } from '../theme';
 import { formatDateID, formatPercent, formatRupiah, nowIso } from '../utils/format';
 import { METHOD_LABEL } from '../utils/labels';
+import { useUpdate } from '../update/UpdateContext';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Beranda'>;
 
@@ -29,6 +31,9 @@ type PeriodDays = 7 | 30;
 export function HomeScreen({ navigation }: Props) {
   const db = useDb();
   const { isDemo, busy, exitDemo } = useDemo();
+  const update = useUpdate();
+  const showUpdate =
+    update.status === 'downloading' || (update.status === 'ready' && !update.dismissed);
   // Computed once per mount; "today" is the device-local date.
   const today = useMemo(() => formatDateID(nowIso()), []);
   const [days, setDays] = useState<PeriodDays>(7);
@@ -87,6 +92,34 @@ export function HomeScreen({ navigation }: Props) {
           </Text>
           <Text style={styles.reminderLink}>Backup sekarang</Text>
         </Pressable>
+      ) : null}
+
+      {showUpdate && update.version ? (
+        <View style={styles.update}>
+          {update.status === 'ready' ? (
+            <>
+              <Text style={styles.updateText}>Update siap: versi {update.version}</Text>
+              <View style={styles.updateActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void installNow(update.install)}
+                  style={({ pressed }) => [styles.updateButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.updateButtonText}>Pasang sekarang</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={update.dismiss}
+                  style={({ pressed }) => [styles.updateLink, pressed && styles.pressed]}
+                >
+                  <Text style={styles.updateLinkText}>Nanti</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <Text style={styles.updateText}>Mengunduh update versi {update.version}...</Text>
+          )}
+        </View>
       ) : null}
 
       {d ? (
@@ -190,6 +223,18 @@ export function HomeScreen({ navigation }: Props) {
   );
 }
 
+/** Runs the install and shows its message to the user, without a crash, when Android refuses. */
+async function installNow(install: () => Promise<void>) {
+  try {
+    await install();
+  } catch (e) {
+    Alert.alert(
+      'Tidak bisa memasang',
+      e instanceof UserError ? e.message : 'Coba lagi nanti.',
+    );
+  }
+}
+
 function paymentParts(payments: DashboardData['payments']) {
   const colorOf = { cash: chartColors.cash, qris: chartColors.qris, transfer: chartColors.transfer };
   return payments.map((p) => ({
@@ -275,6 +320,46 @@ const styles = StyleSheet.create({
     fontSize: fontSize.body,
     fontWeight: '600',
     color: colors.primary,
+  },
+  update: {
+    gap: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.primary,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+  },
+  updateText: {
+    fontSize: fontSize.body,
+    fontWeight: '600',
+    color: colors.primaryText,
+  },
+  updateActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  updateButton: {
+    flex: 1,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
+    paddingVertical: spacing.sm,
+    alignItems: 'center',
+  },
+  updateButtonText: {
+    fontSize: fontSize.body,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  updateLink: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  updateLinkText: {
+    fontSize: fontSize.body,
+    fontWeight: '600',
+    color: colors.primaryText,
+    textDecorationLine: 'underline',
   },
   demoBanner: {
     flexDirection: 'row',

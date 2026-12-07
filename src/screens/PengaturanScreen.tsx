@@ -1,3 +1,4 @@
+import * as Application from 'expo-application';
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
@@ -13,10 +14,14 @@ import { loadSettings, saveSettings } from '../repo/settingsRepo';
 import { colors, fontSize, spacing } from '../theme';
 import { showError } from '../utils/alert';
 import { formatQty, parseQty } from '../utils/numbers';
+import { useUpdate } from '../update/UpdateContext';
 
 export function PengaturanScreen() {
   const db = useDb();
   const { isDemo, busy, enterDemo, exitDemo } = useDemo();
+  const update = useUpdate();
+  const installed = Application.nativeApplicationVersion ?? '-';
+  const checkBusy = update.status === 'checking' || update.status === 'downloading';
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -46,6 +51,16 @@ export function PengaturanScreen() {
       cancelled = true;
     };
   }, [db]);
+
+  async function checkForUpdate() {
+    const outcome = await update.checkNow(true);
+    if (outcome === 'uptodate') {
+      Alert.alert('Sudah terbaru', `Versi ${installed} adalah versi terbaru.`);
+    } else if (outcome === 'failed') {
+      Alert.alert('Tidak bisa memeriksa', 'Pastikan internet aktif.');
+    }
+    // 'update': banner di Beranda menampilkan progres unduhan dan tombol Pasang sekarang.
+  }
 
   async function save() {
     setSaving(true);
@@ -148,6 +163,23 @@ export function PengaturanScreen() {
             />
           </>
         )}
+      </Card>
+
+      <Card>
+        <Text style={styles.sectionTitle}>Versi aplikasi</Text>
+        <Text style={styles.muted}>Versi terpasang: {installed}</Text>
+        <Button
+          title={
+            update.status === 'checking'
+              ? 'Memeriksa...'
+              : update.status === 'downloading'
+                ? 'Mengunduh...'
+                : 'Periksa update'
+          }
+          variant="secondary"
+          onPress={checkForUpdate}
+          disabled={checkBusy}
+        />
       </Card>
     </Screen>
   );
