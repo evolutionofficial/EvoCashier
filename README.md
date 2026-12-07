@@ -59,6 +59,10 @@ Semua data tersimpan di HP ini saja. Tidak ada server atau login. Karena itu bua
 
 Di Pengaturan, tombol **Coba mode demo** membuka data contoh (usaha "Kedai Contoh") di berkas database terpisah `evocashier-demo.db`. Data asli di `evocashier.db` tidak dibaca dan tidak ditulis selama demo. Beranda menampilkan kotak oranye selama demo. Tombol **Keluar dari mode demo** menghapus data contoh dan mengembalikan Anda ke data asli. Status demo disimpan di berkas penanda `demo-mode.flag`.
 
+## Update otomatis
+
+Saat aplikasi dibuka, aplikasi memeriksa rilis terbaru di GitHub (paling sering sekali per 6 jam). Jika ada versi lebih baru, APK-nya diunduh di latar belakang dan Beranda menampilkan **Pasang sekarang**. Android tetap meminta konfirmasi sebelum memasang. Tombol **Periksa update** di Pengaturan memeriksa sekarang dan menampilkan hasilnya. Tanpa internet, pemeriksaan dilewati diam-diam.
+
 
 ## Build APK lewat GitHub Actions (tanpa akun Expo)
 
