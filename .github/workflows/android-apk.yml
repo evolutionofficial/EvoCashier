@@ -5,6 +5,13 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -30,6 +37,19 @@ jobs:
           npx tsc --noEmit
           npx jest --ci
 
+      - name: Set versi build
+        run: |
+          node -e "
+          const fs = require('fs');
+          const n = Number(process.env.RUN_NUMBER);
+          const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+          app.expo.version = '1.0.' + n;
+          app.expo.android.versionCode = 100 + n;
+          fs.writeFileSync('app.json', JSON.stringify(app, null, 2) + '\n');
+          "
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+
       - name: Generate project Android
         run: npx expo prebuild --platform android --no-install
 
@@ -44,3 +64,14 @@ jobs:
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Buat rilis GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk EvoCashier.apk
+          gh release create "v1.0.${RUN_NUMBER}" EvoCashier.apk \
+            --title "EvoCashier 1.0.${RUN_NUMBER}" \
+            --notes "Build otomatis dari commit ${GITHUB_SHA}." \
+            --latest
