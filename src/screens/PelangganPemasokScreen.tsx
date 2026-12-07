@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -28,6 +28,7 @@ import {
 import { colors, fontSize, radius, spacing } from '../theme';
 import { showError } from '../utils/alert';
 import { formatRupiah } from '../utils/format';
+import { AppModal } from '../components/ui/AppModal';
 
 type Tab = 'pemasok' | 'pelanggan';
 
@@ -143,7 +144,7 @@ function SupplierTab() {
         )}
       />
 
-      <Modal visible={editing !== null} animationType="slide" onRequestClose={close}>
+      <AppModal visible={editing !== null} onRequestClose={close}>
         <View style={styles.modal}>
           <Text style={styles.title}>{editing === 'new' ? 'Pemasok baru' : 'Ubah pemasok'}</Text>
           <TextField
@@ -169,7 +170,7 @@ function SupplierTab() {
           ) : null}
           <Button title="Tutup" variant="secondary" onPress={close} />
         </View>
-      </Modal>
+      </AppModal>
     </View>
   );
 }
@@ -269,7 +270,7 @@ function CustomerTab() {
         )}
       />
 
-      <Modal visible={editing !== null} animationType="slide" onRequestClose={close}>
+      <AppModal visible={editing !== null} onRequestClose={close}>
         <View style={styles.modal}>
           <Text style={styles.title}>{editing === 'new' ? 'Pelanggan baru' : 'Ubah pelanggan'}</Text>
           <TextField
@@ -295,7 +296,7 @@ function CustomerTab() {
           ) : null}
           <Button title="Tutup" variant="secondary" onPress={close} />
         </View>
-      </Modal>
+      </AppModal>
     </View>
   );
 }

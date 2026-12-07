@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontSize, radius, spacing } from '../../theme';
 import { TextField } from './TextField';
+import { AppModal } from './AppModal';
 
 export interface PickerItem {
   key: string;
@@ -64,7 +65,7 @@ export function PickerField({
       </Pressable>
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
-      <Modal visible={open} animationType="slide" onRequestClose={close}>
+      <AppModal visible={open} onRequestClose={close}>
         <View style={styles.modal}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{label}</Text>
@@ -112,7 +113,7 @@ export function PickerField({
             )}
           />
         </View>
-      </Modal>
+      </AppModal>
     </View>
   );
 }
